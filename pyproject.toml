@@ -29,3 +29,16 @@ dev = [
     "pytest-django>=4.14.0",
     "ruff>=0.17.5",
 ]
+
+#pytest and ruff config
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+testpaths = ["tests", "apps"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
