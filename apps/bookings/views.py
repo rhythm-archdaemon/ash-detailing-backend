@@ -1,0 +1,82 @@
+from datetime import date, datetime, timedelta
+
+from django.db.models import Prefetch
+from rest_framework import generics, status
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from .models import AddOn, Booking, ServicePrice, ServiceType, VehicleType
+from .serializers import (
+    AddOnSerializer, BookingCreateSerializer, ServiceTypeSerializer, VehicleTypeSerializer,
+)
+
+
+class PublicView:
+    """Public, anonymous endpoints: no session auth (so no CSRF), but rate-limited."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+
+
+class OptionsView(PublicView, APIView):
+    """Everything the booking form needs, in one request."""
+
+    throttle_scope = "booking_read"
+
+    def get(self, request):
+        services = ServiceType.objects.filter(is_active=True).prefetch_related(
+            "inclusions",
+            Prefetch("prices", queryset=ServicePrice.objects.filter(vehicle_type__is_active=True)),
+        )
+        return Response(
+            {
+                "service_types": ServiceTypeSerializer(services, many=True).data,
+                "vehicle_types": VehicleTypeSerializer(VehicleType.objects.filter(is_active=True), many=True).data,
+                "addons": AddOnSerializer(AddOn.objects.filter(is_active=True), many=True).data,
+            }
+        )
+
+
+class AvailabilityView(PublicView, APIView):
+    """
+    GET ?date=YYYY-MM-DD  -> {"date": ..., "available": true|false}
+    GET ?month=YYYY-MM    -> {"month": ..., "booked_dates": [...]}
+    Only CONFIRMED bookings block a date; PENDING ones are ignored.
+    """
+
+    throttle_scope = "booking_read"
+
+    def get(self, request):
+        confirmed = Booking.objects.filter(status=Booking.Status.CONFIRMED)
+        date_param = request.query_params.get("date")
+        month_param = request.query_params.get("month")
+
+        if date_param:
+            try:
+                day = date.fromisoformat(date_param)
+            except ValueError:
+                return Response({"detail": "Use the format YYYY-MM-DD."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"date": day.isoformat(), "available": not confirmed.filter(date=day).exists()})
+
+        if month_param:
+            try:
+                start = datetime.strptime(month_param, "%Y-%m").date()
+            except ValueError:
+                return Response({"detail": "Use the format YYYY-MM."}, status=status.HTTP_400_BAD_REQUEST)
+            end = (start + timedelta(days=32)).replace(day=1)
+            booked = confirmed.filter(date__gte=start, date__lt=end).order_by("date").values_list("date", flat=True)
+            return Response({"month": month_param, "booked_dates": [d.isoformat() for d in booked]})
+
+        return Response(
+            {"detail": "Provide ?date=YYYY-MM-DD or ?month=YYYY-MM."}, status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+class BookingCreateView(PublicView, generics.CreateAPIView):
+    """Create-only. There is deliberately no list or detail endpoint (it would expose customer data)."""
+
+    serializer_class = BookingCreateSerializer
+    throttle_scope = "booking_create"
