@@ -1,0 +1,7 @@
+<a class="btn" href="{{ edit_url }}">Edit</a>
+<form method="post" action="{{ toggle_url }}">
+  {% csrf_token %}
+  <button class="btn {% if obj.is_active %}danger{% endif %}" type="submit">
+    {% if obj.is_active %}Deactivate{% else %}Activate{% endif %}
+  </button>
+</form>

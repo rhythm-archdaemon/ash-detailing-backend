@@ -1,0 +1,162 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'dashboard/css/service-form.css' %}">{% endblock %}
+
+
+{% block title %}
+    {% if is_edit %}Edit{% else %}New{% endif %} service
+{% endblock %}
+
+{% block eyebrow %}
+    <a href="{{ list_url }}">Services &amp; prices</a>
+    / {% if is_edit %}Edit{% else %}New{% endif %}
+{% endblock %}
+
+{% block page_title %}
+    {% if is_edit %}Edit service{% else %}New service{% endif %}
+{% endblock %}
+
+{% block page_subtitle %}
+    {% if is_edit %}
+        Update service information, inclusions, and pricing
+    {% else %}
+        Set up what customers can book
+    {% endif %}
+{% endblock %}
+
+
+{% block content %}
+
+
+
+
+<form method="post" class="service-form">
+
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+        <div class="service-notice error">
+            {{ form.non_field_errors }}
+        </div>
+    {% endif %}
+
+
+    <!-- General service information -->
+    <section class="service-form-card">
+
+        <div class="service-section-header">
+
+            <div class="section-icon">&#9881;</div>
+
+            <div class="section-heading">
+                <h2>Service Details</h2>
+                <p>Basic information customers will see when browsing services.</p>
+            </div>
+
+        </div>
+
+        <div class="service-fields">
+
+            <div class="field-full">
+                {% include "dashboard/catalogue/_field.html" with field=form.name %}
+            </div>
+
+            <div class="field-full">
+                {% include "dashboard/catalogue/_field.html" with field=form.summary %}
+            </div>
+
+            {% include "dashboard/catalogue/_field.html" with field=form.price_on_request %}
+
+            {% include "dashboard/catalogue/_field.html" with field=form.display_order %}
+
+            <div class="field-full">
+                {% include "dashboard/catalogue/_field.html" with field=form.is_active %}
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- Service inclusions -->
+    <section class="service-form-card">
+
+        <div class="service-section-header">
+
+            <div class="section-icon">&#10003;</div>
+
+            <div class="section-heading">
+                <h2>What's Included</h2>
+                <p>Describe the work and benefits included in this service.</p>
+            </div>
+
+        </div>
+
+        {% include "dashboard/catalogue/_field.html" with field=form.inclusions_text %}
+
+    </section>
+
+
+    <!-- Vehicle-specific prices -->
+    <section class="service-form-card">
+
+        <div class="service-section-header">
+
+            <div class="section-icon">&#128663;</div>
+
+            <div class="section-heading">
+                <h2>Prices by Vehicle Type</h2>
+                <p>Set different prices depending on the customer's vehicle.</p>
+            </div>
+
+        </div>
+
+        <p class="price-intro">
+            <span>&#9432;</span>
+            Leave a price blank if this service isn't offered for that vehicle type.
+        </p>
+
+        {% if form.price_boundfields %}
+
+            <div class="price-grid">
+                {% for field in form.price_boundfields %}
+                    {% include "dashboard/catalogue/_field.html" %}
+                {% endfor %}
+            </div>
+
+        {% else %}
+
+            <div class="service-notice">
+                There are no active vehicle types yet.
+                <a href="{% url 'dashboard:vehicle-create' %}">
+                    Add a vehicle type first
+                </a>,
+                then come back to set prices.
+            </div>
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- Form actions -->
+    <div class="service-form-actions">
+
+        <button class="btn primary" type="submit">
+            {% if is_edit %}
+                Save changes
+            {% else %}
+                Create service
+            {% endif %}
+            &rarr;
+        </button>
+
+        <a class="btn" href="{{ list_url }}">
+            Cancel
+        </a>
+
+    </div>
+
+</form>
+
+{% endblock %}

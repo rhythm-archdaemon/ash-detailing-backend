@@ -29,6 +29,8 @@ INSTALLED_APPS = [
     'rest_framework',
     'corsheaders',
     'apps.users',
+    'apps.bookings',
+    'apps.dashboard',
 ]
 
 MIDDLEWARE = [
@@ -45,6 +47,11 @@ MIDDLEWARE = [
 
 # Auth User Model
 AUTH_USER_MODEL = "users.User"
+
+
+LOGIN_URL = "dashboard:login"
+LOGIN_REDIRECT_URL = "dashboard:home"
+LOGOUT_REDIRECT_URL = "dashboard:login"
 
 
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])

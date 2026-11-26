@@ -1,0 +1,371 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'dashboard/css/home.css' %}">{% endblock %}
+
+
+{% block title %}Dashboard{% endblock %}
+{% block eyebrow %}Overview{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block page_subtitle %}
+    Welcome back, {{ request.user.get_username }} · {% now "l, j F Y" %}
+{% endblock %}
+
+{% block page_actions %}
+    <a class="btn primary" href="{% url 'dashboard:booking-list' %}?status=PENDING">
+        Review pending ({{ pending_count }})
+    </a>
+{% endblock %}
+
+
+{% block content %}
+
+
+
+
+<div class="dashboard-content">
+
+    <!-- KPI overview -->
+    <section class="dashboard-kpis">
+
+        <div class="dashboard-kpi" style="--kpi-accent: #c18a32;">
+            <div class="kpi-top">
+                <span class="kpi-label">Pending requests</span>
+                <span class="kpi-icon">&#128337;</span>
+            </div>
+
+            <div class="kpi-value">{{ pending_count }}</div>
+
+            <div class="kpi-subtitle">
+                Waiting for your decision
+            </div>
+        </div>
+
+
+        <div class="dashboard-kpi" style="--kpi-accent: #39865b;">
+            <div class="kpi-top">
+                <span class="kpi-label">Upcoming confirmed</span>
+                <span class="kpi-icon">&#10003;</span>
+            </div>
+
+            <div class="kpi-value">{{ upcoming_count }}</div>
+
+            <div class="kpi-subtitle">
+                Confirmed bookings from today onwards
+            </div>
+        </div>
+
+
+        <div class="dashboard-kpi" style="--kpi-accent: #527bb5;">
+            <div class="kpi-top">
+                <span class="kpi-label">Today's jobs</span>
+                <span class="kpi-icon">&#128197;</span>
+            </div>
+
+            <div class="kpi-value">{{ today_count }}</div>
+
+            <div class="kpi-subtitle">
+                Confirmed for today
+            </div>
+        </div>
+
+
+        <div class="dashboard-kpi" style="--kpi-accent: #9275ad;">
+            <div class="kpi-top">
+                <span class="kpi-label">Requests received</span>
+                <span class="kpi-icon">&#128200;</span>
+            </div>
+
+            <div class="kpi-value">{{ period_total }}</div>
+
+            <div class="kpi-subtitle">
+                Last {{ range_days }} days · {{ period_confirmed }} confirmed
+            </div>
+        </div>
+
+    </section>
+
+
+    <!-- Booking analytics -->
+    <section class="dashboard-panel chart-panel">
+
+        <div class="panel-header">
+
+            <div class="panel-heading">
+                <h2>Booking Analytics</h2>
+                <p>Daily booking requests and confirmed bookings</p>
+            </div>
+
+            <div class="chart-range-pills">
+                {% for r in ranges %}
+                    <a
+                        class="pill {% if r == range_days %}active{% endif %}"
+                        href="?range={{ r }}"
+                        {% if r == range_days %}aria-current="page"{% endif %}
+                    >
+                        {{ r }} days
+                    </a>
+                {% endfor %}
+            </div>
+
+        </div>
+
+        {% if period_total == 0 %}
+
+            <div class="chart-empty">
+                <strong>No booking activity yet</strong>
+                <span>No requests were received during this period.</span>
+            </div>
+
+        {% else %}
+
+            <div class="chart-container">
+                <canvas
+                    id="requestsChart"
+                    role="img"
+                    aria-label="Chart showing booking requests and confirmed bookings per day"
+                ></canvas>
+            </div>
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- Pending bookings -->
+    <section class="booking-section">
+
+        <div class="panel-header">
+
+            <div class="panel-heading">
+                <h2>Pending Requests</h2>
+                <p>Bookings waiting for review and approval</p>
+            </div>
+
+            <a
+                class="panel-link"
+                href="{% url 'dashboard:booking-list' %}?status=PENDING"
+            >
+                View all &rarr;
+            </a>
+
+        </div>
+
+        {% include "dashboard/_booking_table.html" with bookings=pending_list %}
+
+    </section>
+
+
+    <!-- Upcoming bookings -->
+    <section class="booking-section">
+
+        <div class="panel-header">
+
+            <div class="panel-heading">
+                <h2>Upcoming Confirmed Bookings</h2>
+                <p>Jobs scheduled from today onwards</p>
+            </div>
+
+            <a
+                class="panel-link"
+                href="{% url 'dashboard:booking-list' %}?status=CONFIRMED"
+            >
+                View all &rarr;
+            </a>
+
+        </div>
+
+        {% include "dashboard/_booking_table.html" with bookings=upcoming_list %}
+
+    </section>
+
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+{{ chart|json_script:"chart-data" }}
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const canvas = document.getElementById("requestsChart");
+
+    // The chart is not rendered when there are no requests.
+    if (!canvas) return;
+
+    const dataElement = document.getElementById("chart-data");
+
+    if (!dataElement || typeof Chart === "undefined") {
+        console.error("Chart.js or chart data could not be loaded.");
+        return;
+    }
+
+    const data = JSON.parse(dataElement.textContent);
+
+    const css = getComputedStyle(document.documentElement);
+
+    const gold = css.getPropertyValue("--gold").trim() || "#b8923a";
+    const green = css.getPropertyValue("--green").trim() || "#39865b";
+
+    const dots = data.labels.length > 31 ? 0 : 3;
+
+    new Chart(canvas, {
+
+        type: "line",
+
+        data: {
+            labels: data.labels,
+
+            datasets: [
+
+                {
+                    label: "Requests received",
+                    data: data.total,
+
+                    borderColor: gold,
+                    backgroundColor: gold + "22",
+
+                    fill: true,
+                    tension: 0.35,
+                    borderWidth: 2.5,
+
+                    pointRadius: dots,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: gold,
+                    pointBorderColor: "#ffffff",
+                    pointBorderWidth: 2
+                },
+
+                {
+                    label: "Confirmed bookings",
+                    data: data.confirmed,
+
+                    borderColor: green,
+                    backgroundColor: green,
+
+                    fill: false,
+                    tension: 0.35,
+                    borderWidth: 2.5,
+                    borderDash: [6, 4],
+
+                    pointRadius: dots,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: green,
+                    pointBorderColor: "#ffffff",
+                    pointBorderWidth: 2
+                }
+
+            ]
+        },
+
+        options: {
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            interaction: {
+                mode: "index",
+                intersect: false
+            },
+
+            plugins: {
+
+                legend: {
+                    position: "top",
+                    align: "end",
+
+                    labels: {
+                        usePointStyle: true,
+                        pointStyle: "circle",
+                        boxWidth: 8,
+                        boxHeight: 8,
+                        padding: 18,
+
+                        color: "#777777",
+
+                        font: {
+                            size: 11,
+                            weight: "600"
+                        }
+                    }
+                },
+
+                tooltip: {
+                    backgroundColor: "#202127",
+                    titleColor: "#ffffff",
+                    bodyColor: "#e5e5e5",
+
+                    padding: 12,
+                    cornerRadius: 8,
+
+                    displayColors: true,
+
+                    titleFont: {
+                        size: 12,
+                        weight: "700"
+                    },
+
+                    bodyFont: {
+                        size: 11
+                    }
+                }
+            },
+
+            scales: {
+
+                y: {
+                    beginAtZero: true,
+
+                    ticks: {
+                        precision: 0,
+                        stepSize: 1,
+                        color: "#929292",
+                        font: {
+                            size: 10
+                        },
+                        padding: 10
+                    },
+
+                    grid: {
+                        color: "#eeeeec",
+                        drawBorder: false
+                    },
+
+                    border: {
+                        display: false
+                    }
+                },
+
+                x: {
+                    grid: {
+                        display: false
+                    },
+
+                    ticks: {
+                        maxTicksLimit: 10,
+                        color: "#929292",
+                        font: {
+                            size: 10
+                        },
+                        padding: 8
+                    },
+
+                    border: {
+                        display: false
+                    }
+                }
+
+            }
+        }
+
+    });
+
+});
+</script>
+
+{% endblock %}

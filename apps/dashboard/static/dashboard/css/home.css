@@ -1,0 +1,300 @@
+/* Dashboard layout */
+
+    .dashboard-content {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+    }
+
+    /* KPI cards */
+
+    .dashboard-kpis {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .dashboard-kpi {
+        --kpi-accent: #b8923a;
+
+        position: relative;
+        overflow: hidden;
+        padding: 22px;
+        border: 1px solid #e9e7e1;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.035);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .dashboard-kpi:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.07);
+    }
+
+    .dashboard-kpi::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 4px;
+        height: 100%;
+        background: var(--kpi-accent);
+    }
+
+    .kpi-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 17px;
+    }
+
+    .kpi-label {
+        color: #777;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.055em;
+        line-height: 1.5;
+    }
+
+    .kpi-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 35px;
+        height: 35px;
+        flex-shrink: 0;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--kpi-accent) 13%, white);
+        color: var(--kpi-accent);
+        font-size: 17px;
+    }
+
+    .kpi-value {
+        margin-bottom: 7px;
+        color: #25272c;
+        font-size: 32px;
+        font-weight: 750;
+        line-height: 1.1;
+        letter-spacing: -1px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-subtitle {
+        color: #929292;
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    /* Dashboard panels */
+
+    .dashboard-panel {
+        overflow: hidden;
+        border: 1px solid #e9e7e1;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.035);
+    }
+
+    .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 14px;
+        padding: 20px 22px;
+        border-bottom: 1px solid #eeeeec;
+    }
+
+    .panel-heading {
+        min-width: 0;
+    }
+
+    .panel-heading h2 {
+        margin: 0;
+        color: #292b30;
+        font-size: 15px;
+        font-weight: 750;
+    }
+
+    .panel-heading p {
+        margin: 5px 0 0;
+        color: #929292;
+        font-size: 11px;
+    }
+
+    .panel-link {
+        color: #98772e;
+        font-size: 12px;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: color 0.2s ease;
+    }
+
+    .panel-link:hover {
+        color: #6e531b;
+        text-decoration: underline;
+    }
+
+    /* Chart */
+
+    .chart-panel {
+        padding-bottom: 8px;
+    }
+
+    .chart-container {
+        position: relative;
+        width: 100%;
+        height: 310px;
+        padding: 20px 22px 12px;
+    }
+
+    .chart-range-pills {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .chart-range-pills .pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 30px;
+        padding: 0 11px;
+        border: 1px solid #e9e7e1;
+        border-radius: 20px;
+        background: #fff;
+        color: #777;
+        font-size: 11px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+
+    .chart-range-pills .pill:hover {
+        border-color: #b8923a;
+        color: #947329;
+    }
+
+    .chart-range-pills .pill.active {
+        border-color: #b8923a;
+        background: #b8923a;
+        color: #17191f;
+    }
+
+    .chart-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 110px;
+        margin: 0 22px 20px;
+        padding: 20px;
+        border: 1px dashed #dedbd2;
+        border-radius: 10px;
+        background: #faf9f6;
+        text-align: center;
+    }
+
+    .chart-empty strong {
+        margin-bottom: 5px;
+        color: #555;
+        font-size: 13px;
+    }
+
+    .chart-empty span {
+        color: #929292;
+        font-size: 11px;
+    }
+
+    /* Booking sections */
+
+    .booking-section {
+        overflow: hidden;
+        border: 1px solid #e9e7e1;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.035);
+    }
+
+    .booking-section .booking-table-container,
+    .booking-section .booking-table-wrapper,
+    .booking-section .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    /* Responsive */
+
+    @media (max-width: 1100px) {
+        .dashboard-kpis {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 650px) {
+        .dashboard-content {
+            gap: 17px;
+        }
+
+        .dashboard-kpis {
+            gap: 11px;
+        }
+
+        .dashboard-kpi {
+            padding: 16px;
+        }
+
+        .kpi-value {
+            font-size: 27px;
+        }
+
+        .kpi-top {
+            margin-bottom: 13px;
+        }
+
+        .kpi-icon {
+            width: 30px;
+            height: 30px;
+            font-size: 14px;
+        }
+
+        .panel-header {
+            align-items: flex-start;
+            flex-direction: column;
+            padding: 16px;
+        }
+
+        .chart-range-pills {
+            width: 100%;
+        }
+
+        .chart-container {
+            height: 260px;
+            padding: 15px 12px;
+        }
+    }
+
+    @media (max-width: 380px) {
+        .dashboard-kpis {
+            grid-template-columns: 1fr;
+        }
+    }
+
+/* Dashboard widgets dark theme */
+.dashboard-kpi, .dashboard-panel, .booking-section { background: #202228; border-color: #343740; }
+.kpi-label, .kpi-subtitle, .panel-heading p { color: #a0a2aa; }
+.kpi-value, .panel-heading h2 { color: #e8e8e8; }
+.kpi-icon { background: rgba(184,146,58,.14); color: #d1ad59; }
+.panel-header { border-color: #343740; }
+.panel-link { color: #d1ad59; }
+.panel-link:hover { color: #e5c879; }
+.chart-range-pills .pill { background: #292c33; border-color: #393c46; color: #a0a2aa; }
+.chart-range-pills .pill.active { background: #b8923a; color: #17191f; }
+.chart-empty { background: #292c33; border-color: #4a4d56; }
+.chart-empty strong { color: #e8e8e8; }
+.chart-empty span { color: #a0a2aa; }

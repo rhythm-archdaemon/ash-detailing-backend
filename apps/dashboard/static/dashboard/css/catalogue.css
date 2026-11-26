@@ -1,0 +1,45 @@
+/* ========================================
+   CATALOGUE LISTS AND GENERIC FORMS
+======================================== */
+.catalogue-list .card, .form-page .card { background:#202228; border:1px solid #343740; }
+.catalogue-list .table-wrap { overflow-x:auto; width:100%; }
+.catalogue-list table { width:100%; border-collapse:collapse; }
+.catalogue-list th { background:#292c33; color:#a0a2aa; border-bottom:1px solid #343740; }
+.catalogue-list td { color:#d7d8dd; border-bottom:1px solid #343740; }
+.catalogue-list tbody tr:hover { background:rgba(255,255,255,.025); }
+.catalogue-list tbody tr.inactive { opacity:.62; }
+.catalogue-list .muted { color:#92949d; }
+.catalogue-list .badge.active { background:rgba(85,168,121,.16); color:#8bd0a7; }
+.catalogue-list .badge.inactive { background:rgba(160,162,170,.13); color:#a0a2aa; }
+.catalogue-list .row-actions { display:flex; align-items:center; justify-content:flex-end; gap:7px; white-space:nowrap; }
+.catalogue-list .row-actions form { display:inline-flex; margin:0; }
+.catalogue-list .row-actions .btn { padding:7px 11px; font-size:11px; }
+.catalogue-list .row-actions .btn.danger { color:#ef9292; background:rgba(212,107,107,.08); border-color:rgba(212,107,107,.3); }
+.catalogue-list .row-actions .btn.danger:hover { background:rgba(212,107,107,.16); }
+.catalogue-note { margin:14px 2px 0; color:#a0a2aa; font-size:12px; }
+.form-page { max-width:900px; }
+.form-page .form { display:flex; flex-direction:column; gap:18px; }
+.form-page .form > .card { padding:24px; }
+.form-page .field { display:flex; flex-direction:column; gap:7px; margin-bottom:18px; min-width:0; }
+.form-page .field:last-child { margin-bottom:0; }
+.form-page .field > label { color:#c7c8ce; font-size:12px; font-weight:650; }
+.form-page .field input:not([type=checkbox]):not([type=hidden]),
+.form-page .field select, .form-page .field textarea {
+  width:100%; min-height:43px; padding:10px 13px; border:1px solid #393c46;
+  border-radius:9px; background:#292c33; color:#e8e8e8; font:inherit; font-size:13px;
+}
+.form-page .field textarea { min-height:110px; resize:vertical; }
+.form-page .field input[type=checkbox] { accent-color:#b8923a; width:17px; height:17px; }
+.form-page .field.field-check { display:flex; align-items:center; min-height:43px; padding:10px 13px; border:1px solid #393c46; border-radius:9px; background:#292c33; }
+.form-page .field.field-check label { display:flex; align-items:center; gap:9px; margin:0; }
+.form-page .help { color:#858791; font-size:11px; }
+.form-page .error, .form-page .errorlist { color:#ef9292; font-size:11px; }
+.form-page .errorlist { margin:6px 0 0; padding:8px 11px; border:1px solid rgba(190,78,78,.3); border-radius:7px; background:rgba(190,78,78,.1); list-style:none; }
+.form-page .actions { display:flex; align-items:center; gap:10px; }
+.form-page .nonfield-errors { color:#ef9292; }
+@media(max-width:600px) {
+  .form-page .form > .card { padding:18px 15px; }
+  .catalogue-list .row-actions { justify-content:flex-start; }
+  .form-page .actions { flex-direction:column; align-items:stretch; }
+  .form-page .actions .btn { width:100%; }
+}

@@ -1,0 +1,358 @@
+/* ========================================
+     BOOKING DETAIL PAGE
+  ======================================== */
+
+  .booking-reference {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .booking-reference strong {
+    color: var(--ink);
+    font-weight: 650;
+  }
+
+  .booking-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+
+    padding: 18px 22px;
+  }
+
+  .booking-toolbar .actions {
+    gap: 10px;
+  }
+
+  .booking-toolbar .actions form {
+    margin: 0;
+  }
+
+  .booking-toolbar-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .booking-toolbar-meta strong {
+    font-size: 13px;
+  }
+
+  .booking-toolbar-meta span {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Section headings */
+
+  .section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    margin-bottom: 20px;
+    padding-bottom: 13px;
+
+    border-bottom: 1px solid var(--line);
+  }
+
+  .section-heading h2 {
+    margin: 0;
+  }
+
+  .section-caption {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Customer information */
+
+  .detail-list {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 15px 12px;
+  }
+
+  .detail-list dt {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .detail-list dd {
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  .detail-list dd a {
+    color: var(--gold-dark);
+    text-decoration: none;
+  }
+
+  .detail-list dd a:hover {
+    text-decoration: underline;
+  }
+
+  /* Service pricing */
+
+  .price-list {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .price-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+
+    font-size: 13px;
+  }
+
+  .price-row .price-label {
+    color: var(--muted);
+  }
+
+  .price-row .price-value {
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .price-divider {
+    height: 1px;
+    background: var(--line);
+    margin: 3px 0;
+  }
+
+  .price-row.total {
+    padding: 12px 14px;
+
+    border-radius: 9px;
+    background: var(--gold-soft);
+
+    color: #74551a;
+  }
+
+  .price-row.total .price-label {
+    color: #74551a;
+    font-weight: 700;
+  }
+
+  .price-row.total .price-value {
+    font-size: 18px;
+    font-weight: 750;
+    color: #74551a;
+  }
+
+  /* Add-ons */
+
+  .addon-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .addon-tag {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 4px 10px;
+
+    border: 1px solid var(--line);
+    border-radius: 7px;
+
+    background: #faf9f6;
+
+    color: #555b65;
+    font-size: 11px;
+    font-weight: 550;
+  }
+
+  /* Notes */
+
+  .notes-content {
+    font-size: 13px;
+    line-height: 1.8;
+    color: #414650;
+
+    overflow-wrap: anywhere;
+  }
+
+  .notes-empty {
+    color: var(--muted);
+    font-size: 13px;
+    font-style: italic;
+  }
+
+  .internal-notes-card {
+    border-top: 3px solid var(--gold);
+  }
+
+  .internal-notes-card textarea {
+    min-height: 130px;
+    padding: 13px 14px;
+    line-height: 1.7;
+  }
+
+  .notes-form-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    margin-top: 12px;
+  }
+
+  /* Same date bookings */
+
+  .same-date-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .same-date-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .same-date-item:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .same-date-item:first-child {
+    padding-top: 0;
+  }
+
+  .same-date-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .same-date-info a {
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+  }
+
+  .same-date-info a:hover {
+    color: var(--gold-dark);
+  }
+
+  .same-date-info span {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .same-date-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  /* Warning */
+
+  .booking-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    padding: 15px 18px;
+    margin-bottom: 18px;
+
+    border: 1px solid #f5d48b;
+    border-radius: 11px;
+
+    background: #fff8e8;
+    color: #8a5b08;
+
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .booking-warning strong {
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  /* Responsive */
+
+  @media (max-width: 600px) {
+    .booking-toolbar {
+      align-items: flex-start;
+      flex-direction: column;
+      padding: 17px;
+    }
+
+    .booking-toolbar .actions {
+      width: 100%;
+    }
+
+    .booking-toolbar .actions form {
+      flex: 1;
+    }
+
+    .booking-toolbar .actions button {
+      width: 100%;
+    }
+
+    .detail-list {
+      grid-template-columns: 95px minmax(0, 1fr);
+      gap: 12px 9px;
+    }
+
+    .same-date-item {
+      align-items: flex-start;
+    }
+
+    .same-date-meta {
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .notes-form-footer {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .notes-form-footer button {
+      width: 100%;
+    }
+  }
+
+/* Dark surface refinements */
+.booking-reference strong, .detail-list dd, .same-date-info a { color: #e8e8e8; }
+.section-heading { border-color: #343740; }
+.detail-list dd a, .same-date-info a:hover { color: #d1ad59; }
+.price-divider, .same-date-item { border-color: #343740; background-color: transparent; }
+.price-row.total { background: rgba(184,146,58,.14); color: #e5c879; }
+.price-row.total .price-label, .price-row.total .price-value { color: #e5c879; }
+.addon-tag { background: #292c33; border-color: #393c46; color: #c7c8ce; }
+.notes-content { color: #d0d1d6; }
+.notes-empty { color: #92949d; }
+.booking-toolbar { background: #202228; border-color: #343740; }
+.booking-toolbar-meta strong { color: #e8e8e8; }
+.internal-notes-card { background: #202228; }
+.booking-detail-page .card { background: #202228; border-color: #343740; }

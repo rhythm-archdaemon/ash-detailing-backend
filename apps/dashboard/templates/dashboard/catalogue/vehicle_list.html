@@ -1,0 +1,35 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Vehicle types{% endblock %}
+{% block eyebrow %}Catalogue{% endblock %}
+{% block page_title %}Vehicle types{% endblock %}
+{% block page_subtitle %}Service prices are set per vehicle type{% endblock %}
+{% block page_actions %}<a class="btn primary" href="{% url 'dashboard:vehicle-create' %}">Add vehicle type</a>{% endblock %}
+
+{% block content %}
+<div class="catalogue-list">
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Order</th><th>Name</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for v in vehicles %}
+        <tr class="{% if not v.is_active %}inactive{% endif %}">
+          <td>{{ v.display_order }}</td>
+          <td><strong>{{ v.name }}</strong></td>
+          <td><span class="badge {% if v.is_active %}active{% else %}inactive{% endif %}">{% if v.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+          <td class="row-actions">
+            {% url 'dashboard:vehicle-edit' v.pk as edit_url %}
+            {% url 'dashboard:vehicle-toggle' v.pk as toggle_url %}
+            {% include "dashboard/catalogue/_row_actions.html" with obj=v edit_url=edit_url toggle_url=toggle_url %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="muted">No vehicle types yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="muted">After adding a vehicle type, open each service and set its price for that vehicle. Until then the service isn't offered for it.</p>
+</div>
+{% endblock %}

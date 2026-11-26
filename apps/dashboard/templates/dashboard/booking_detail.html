@@ -1,0 +1,378 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'dashboard/css/booking-detail.css' %}">{% endblock %}
+
+
+{% block title %}Booking {{ booking.reference }}{% endblock %}
+
+{% block eyebrow %}
+  <a href="{% url 'dashboard:booking-list' %}">Bookings</a>
+  / {{ booking.reference }}
+{% endblock %}
+
+{% block page_title %}{{ booking.customer_name }}{% endblock %}
+
+{% block page_subtitle %}
+  {{ booking.service_type }} · {{ booking.vehicle_type }} ·
+  {{ booking.date|date:"l, j F Y" }}
+{% endblock %}
+
+{% block page_actions %}
+  <span class="badge {{ booking.status|lower }}">
+    {{ booking.get_status_display }}
+  </span>
+{% endblock %}
+
+
+{% block content %}
+
+
+
+
+<!-- ========================================
+     BOOKING CONFLICT WARNING
+======================================== -->
+
+{% if booking.status == "PENDING" and date_taken %}
+  <div class="booking-warning">
+    <div>
+      <strong>Booking date unavailable</strong>
+      Another booking is already confirmed for this date.
+      This request cannot be confirmed unless the date becomes available.
+    </div>
+  </div>
+{% endif %}
+
+
+<!-- ========================================
+     BOOKING ACTIONS
+======================================== -->
+
+<div class="card booking-toolbar">
+
+  <div class="booking-toolbar-meta">
+    <strong>Booking management</strong>
+
+    <span>
+      Reference {{ booking.reference }} ·
+      Requested {{ booking.created_at|date:"j M Y, H:i" }}
+    </span>
+  </div>
+
+  <div class="actions">
+
+    {% if booking.status == "PENDING" %}
+
+      <form method="post"
+            action="{% url 'dashboard:booking-confirm' booking.pk %}">
+
+        {% csrf_token %}
+
+        <button class="btn primary"
+                type="submit"
+                {% if date_taken %}disabled{% endif %}>
+          Confirm booking
+        </button>
+
+      </form>
+
+      <form method="post"
+            action="{% url 'dashboard:booking-reject' booking.pk %}"
+            onsubmit="return confirm('Reject this request?')">
+
+        {% csrf_token %}
+
+        <button class="btn danger" type="submit">
+          Reject request
+        </button>
+
+      </form>
+
+    {% elif booking.status == "CONFIRMED" %}
+
+      <form method="post"
+            action="{% url 'dashboard:booking-cancel' booking.pk %}"
+            onsubmit="return confirm('Cancel this confirmed booking? The date will become available again.')">
+
+        {% csrf_token %}
+
+        <button class="btn danger" type="submit">
+          Cancel booking
+        </button>
+
+      </form>
+
+    {% else %}
+
+      <span class="muted">
+        This booking is {{ booking.get_status_display|lower }};
+        no further actions are available.
+      </span>
+
+    {% endif %}
+
+  </div>
+
+</div>
+
+
+<!-- ========================================
+     CUSTOMER AND SERVICE INFORMATION
+======================================== -->
+
+<div class="grid-2">
+
+  <!-- CUSTOMER INFORMATION -->
+
+  <div class="card">
+
+    <div class="section-heading">
+      <h2>Customer information</h2>
+      <span class="section-caption">Contact details</span>
+    </div>
+
+    <dl class="detail-list">
+
+      <dt>Full name</dt>
+      <dd>{{ booking.customer_name }}</dd>
+
+      <dt>Phone</dt>
+      <dd>
+        <a href="tel:{{ booking.customer_phone }}">
+          {{ booking.customer_phone }}
+        </a>
+      </dd>
+
+      <dt>Email</dt>
+      <dd>
+        <a href="mailto:{{ booking.customer_email }}">
+          {{ booking.customer_email }}
+        </a>
+      </dd>
+
+      <dt>Address</dt>
+      <dd>{{ booking.address|linebreaksbr }}</dd>
+
+    </dl>
+
+  </div>
+
+
+  <!-- SERVICE INFORMATION -->
+
+  <div class="card">
+
+    <div class="section-heading">
+      <h2>Service details</h2>
+      <span class="section-caption">Booking breakdown</span>
+    </div>
+
+    <dl class="detail-list">
+
+      <dt>Date</dt>
+      <dd>{{ booking.date|date:"l, j F Y" }}</dd>
+
+      <dt>Service</dt>
+      <dd>{{ booking.service_type }}</dd>
+
+      <dt>Vehicle</dt>
+      <dd>{{ booking.vehicle_type }}</dd>
+
+      <dt>Add-ons</dt>
+      <dd>
+        {% if booking.addons.all %}
+          <div class="addon-list">
+            {% for a in booking.addons.all %}
+              <span class="addon-tag">{{ a.name }}</span>
+            {% empty %}
+              <span class="muted">No add-ons selected</span>
+            {% endfor %}
+          </div>
+        {% else %}
+          <span class="muted">No add-ons selected</span>
+        {% endif %}
+      </dd>
+
+    </dl>
+
+    <div class="price-divider" style="margin:20px 0;"></div>
+
+    <!-- PRICE BREAKDOWN -->
+
+    <div class="price-list">
+
+      <div class="price-row">
+        <span class="price-label">Service price</span>
+
+        <span class="price-value">
+          {% if booking.service_price is None %}
+            <span class="muted">To be quoted</span>
+          {% else %}
+            {{ booking.service_price }}
+          {% endif %}
+        </span>
+      </div>
+
+      <div class="price-row">
+        <span class="price-label">Add-ons price</span>
+
+        <span class="price-value">
+          {{ booking.addons_price }}
+        </span>
+      </div>
+
+      <div class="price-divider"></div>
+
+      <div class="price-row total">
+
+        <span class="price-label">Total amount</span>
+
+        <span class="price-value">
+          {% if booking.total_price is None %}
+            To be quoted
+          {% else %}
+            {{ booking.total_price }}
+          {% endif %}
+        </span>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+<!-- ========================================
+     CUSTOMER NOTES
+======================================== -->
+
+<div class="card">
+
+  <div class="section-heading">
+    <h2>Customer notes</h2>
+    <span class="section-caption">Provided with the request</span>
+  </div>
+
+  {% if booking.notes %}
+
+    <div class="notes-content">
+      {{ booking.notes|linebreaksbr }}
+    </div>
+
+  {% else %}
+
+    <p class="notes-empty">
+      The customer did not provide any additional notes.
+    </p>
+
+  {% endif %}
+
+</div>
+
+
+<!-- ========================================
+     OTHER BOOKINGS ON THE SAME DATE
+======================================== -->
+
+{% if same_date %}
+
+  <div class="card">
+
+    <div class="section-heading">
+
+      <h2>Other bookings on this date</h2>
+
+      <span class="section-caption">
+        {{ booking.date|date:"j M Y" }}
+      </span>
+
+    </div>
+
+    <ul class="same-date-list">
+
+      {% for o in same_date %}
+
+        <li class="same-date-item">
+
+          <div class="same-date-info">
+
+            <a href="{% url 'dashboard:booking-detail' o.pk %}">
+              {{ o.customer_name }}
+            </a>
+
+            <span>
+              {{ o.service_type }} · {{ o.vehicle_type }}
+            </span>
+
+          </div>
+
+          <div class="same-date-meta">
+
+            <span class="badge {{ o.status|lower }}">
+              {{ o.get_status_display }}
+            </span>
+
+          </div>
+
+        </li>
+
+      {% endfor %}
+
+    </ul>
+
+  </div>
+
+{% endif %}
+
+
+<!-- ========================================
+     INTERNAL STAFF NOTES
+======================================== -->
+
+<div class="card internal-notes-card">
+
+  <div class="section-heading">
+
+    <h2>Internal notes</h2>
+
+    <span class="badge pending">
+      Staff only
+    </span>
+
+  </div>
+
+  <p class="muted">
+    These notes are private and only visible to staff.
+    Use this section to record customer preferences,
+    special instructions, or follow-up information.
+  </p>
+
+  <form method="post"
+        action="{% url 'dashboard:booking-notes' booking.pk %}">
+
+    {% csrf_token %}
+
+    <textarea
+      name="admin_notes"
+      rows="5"
+      placeholder="Write internal notes about this booking...">{{ booking.admin_notes }}</textarea>
+
+    <div class="notes-form-footer">
+
+      <span class="muted">
+        Remember to save your changes.
+      </span>
+
+      <button class="btn primary" type="submit">
+        Save internal notes
+      </button>
+
+    </div>
+
+  </form>
+
+</div>
+
+{% endblock %}
