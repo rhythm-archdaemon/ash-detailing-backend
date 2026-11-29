@@ -7,10 +7,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import AddOn, Booking, ServicePrice, ServiceType, VehicleType
+from .models import SINGLE_SLOTS, AddOn, ServicePrice, ServiceType, VehicleType
 from .serializers import (
     AddOnSerializer, BookingCreateSerializer, ServiceTypeSerializer, VehicleTypeSerializer,
 )
+from .services import taken_by_date, taken_slots
 
 
 class PublicView:
@@ -42,15 +43,14 @@ class OptionsView(PublicView, APIView):
 
 class AvailabilityView(PublicView, APIView):
     """
-    GET ?date=YYYY-MM-DD  -> {"date": ..., "available": true|false}
-    GET ?month=YYYY-MM    -> {"month": ..., "booked_dates": [...]}
-    Only CONFIRMED bookings block a date; PENDING ones are ignored.
+    GET ?month=YYYY-MM -> {"month": ..., "taken": {"2026-12-05": ["MORNING"], ...}}
+    GET ?date=YYYY-MM-DD -> {"date": ..., "slots": {"MORNING": true, "AFTERNOON": false}, "full_day": false}
+    Only CONFIRMED bookings hold slots; PENDING ones are ignored. Dates missing from "taken" are fully free.
     """
 
     throttle_scope = "booking_read"
 
     def get(self, request):
-        confirmed = Booking.objects.filter(status=Booking.Status.CONFIRMED)
         date_param = request.query_params.get("date")
         month_param = request.query_params.get("month")
 
@@ -59,7 +59,14 @@ class AvailabilityView(PublicView, APIView):
                 day = date.fromisoformat(date_param)
             except ValueError:
                 return Response({"detail": "Use the format YYYY-MM-DD."}, status=status.HTTP_400_BAD_REQUEST)
-            return Response({"date": day.isoformat(), "available": not confirmed.filter(date=day).exists()})
+            taken = taken_slots(day)
+            return Response(
+                {
+                    "date": day.isoformat(),
+                    "slots": {slot: slot not in taken for slot in SINGLE_SLOTS},
+                    "full_day": not taken,
+                }
+            )
 
         if month_param:
             try:
@@ -67,8 +74,7 @@ class AvailabilityView(PublicView, APIView):
             except ValueError:
                 return Response({"detail": "Use the format YYYY-MM."}, status=status.HTTP_400_BAD_REQUEST)
             end = (start + timedelta(days=32)).replace(day=1)
-            booked = confirmed.filter(date__gte=start, date__lt=end).order_by("date").values_list("date", flat=True)
-            return Response({"month": month_param, "booked_dates": [d.isoformat() for d in booked]})
+            return Response({"month": month_param, "taken": taken_by_date(start, end)})
 
         return Response(
             {"detail": "Provide ?date=YYYY-MM-DD or ?month=YYYY-MM."}, status=status.HTTP_400_BAD_REQUEST

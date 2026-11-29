@@ -18,7 +18,7 @@ class ServicePriceInline(admin.TabularInline):
 
 @admin.register(ServiceType)
 class ServiceTypeAdmin(admin.ModelAdmin):
-    list_display = ("name", "price_on_request", "display_order", "is_active")
+    list_display = ("name", "slots_required", "price_on_request", "display_order", "is_active")
     list_editable = ("display_order", "is_active")
     inlines = [ServiceInclusionInline, ServicePriceInline]
 
@@ -38,10 +38,10 @@ class AddOnAdmin(admin.ModelAdmin):
 @admin.register(Booking)
 class BookingAdmin(admin.ModelAdmin):
     list_display = (
-        "reference", "date", "customer_name", "customer_phone",
+        "reference", "date", "slot", "customer_name", "customer_phone",
         "service_type", "vehicle_type", "total_price", "status",
     )
-    list_filter = ("status", "date", "service_type")
+    list_filter = ("status", "date", "slot", "service_type")
     list_select_related = ("service_type", "vehicle_type")
     search_fields = ("reference", "customer_name", "customer_email", "customer_phone")
     date_hierarchy = "date"
@@ -49,7 +49,7 @@ class BookingAdmin(admin.ModelAdmin):
     readonly_fields = ("reference", "service_price", "addons_price", "total_price", "created_at", "updated_at")
     actions = ["confirm_bookings", "reject_bookings"]
     fieldsets = (
-        ("Request", {"fields": ("reference", "status", "date", "service_type", "vehicle_type", "addons")}),
+        ("Request", {"fields": ("reference", "status", "date", "slot", "service_type", "vehicle_type", "addons")}),
         ("Customer", {"fields": ("customer_name", "customer_email", "customer_phone", "address")}),
         ("Notes", {"fields": ("notes", "admin_notes")}),
         ("Pricing (snapshot)", {"fields": ("service_price", "addons_price", "total_price")}),
