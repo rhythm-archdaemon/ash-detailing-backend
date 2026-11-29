@@ -1,10 +1,43 @@
 <div class="field {% if field.field.widget.input_type == 'checkbox' %}field-check{% endif %}">
+
   {% if field.field.widget.input_type == 'checkbox' %}
-    <label>{{ field }} {{ field.label }}</label>
+
+    <label class="field-check__label" for="{{ field.id_for_label }}">
+      {{ field }}
+      <span class="field-check__text">{{ field.label }}</span>
+    </label>
+
   {% else %}
-    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-    {{ field }}
+
+    <label class="field__label" for="{{ field.id_for_label }}">
+      {{ field.label }}
+
+      {% if field.field.required %}
+        <span class="field__required">*</span>
+      {% endif %}
+    </label>
+
+    <div class="field__control">
+      {{ field }}
+    </div>
+
   {% endif %}
-  {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
-  {% for e in field.errors %}<div class="error">{{ e }}</div>{% endfor %}
+
+  {% if field.help_text %}
+    <div class="field__help">
+      {{ field.help_text }}
+    </div>
+  {% endif %}
+
+  {% if field.errors %}
+    <div class="field__errors">
+      {% for e in field.errors %}
+        <div class="field__error">
+          <span class="field__error-icon">!</span>
+          {{ e }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
 </div>

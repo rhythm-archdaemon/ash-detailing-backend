@@ -16,6 +16,12 @@
     {% endif %}
 {% endblock %}
 
+{% block page_actions %}
+    <a class="btn primary" href="{% url 'dashboard:booking-create' %}">
+        New booking
+    </a>
+{% endblock %}
+
 {% block content %}
 
 

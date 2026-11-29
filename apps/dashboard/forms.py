@@ -6,6 +6,12 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.bookings.models import AddOn, ServiceInclusion, ServicePrice, ServiceType, VehicleType
+from django.db.models import Q
+
+from apps.bookings.models import (
+    FULL_DAY, SINGLE_SLOTS, SLOT_CHOICES, AddOn, Booking, ServiceInclusion, ServicePrice, ServiceType, VehicleType,
+)
+from apps.bookings.services import quote
 
 ACTIVE_HELP = "Untick to hide this from the booking form. Past bookings are not affected."
 ORDER_HELP = "Lower numbers appear first."
@@ -45,10 +51,11 @@ class ServiceForm(forms.ModelForm):
 
     class Meta:
         model = ServiceType
-        fields = ("name", "summary", "price_on_request", "display_order", "is_active")
-        labels = {"price_on_request": "Price on request (quoted later)"}
+        fields = ("name", "summary", "slots_required", "price_on_request", "display_order", "is_active")
+        labels = {"price_on_request": "Price on request (quoted later)", "slots_required": "Time needed"}
         help_texts = {
             "summary": "Optional one-line intro shown above the bullets.",
+            "slots_required": "Each day has a morning and an afternoon slot. 'Full day' blocks both.",
             "price_on_request": "Tick for options like 'Not sure'. The prices below are then ignored.",
             "display_order": ORDER_HELP,
             "is_active": ACTIVE_HELP,
@@ -118,3 +125,96 @@ class ServiceForm(forms.ModelForm):
                     service_type=service, vehicle_type=vt, defaults={"price": value}
                 )
         return service
+
+
+class BookingForm(forms.ModelForm):
+    """Staff create/edit form, for bookings confirmed by phone or taken in person."""
+
+    status = forms.ChoiceField(
+        choices=[(Booking.Status.PENDING, "Pending"), (Booking.Status.CONFIRMED, "Confirmed")],
+        help_text="Choose Confirmed if you've already agreed this with the customer.",
+    )
+    date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    slot = forms.ChoiceField(
+        choices=[("", "Not needed (full-day service)"), *SLOT_CHOICES],
+        required=False,
+        label="Time slot",
+    )
+    addons = forms.ModelMultipleChoiceField(
+        queryset=AddOn.objects.none(), required=False, widget=forms.CheckboxSelectMultiple
+    )
+    total_price = forms.DecimalField(
+        required=False, min_value=0, max_digits=10, decimal_places=2,
+        help_text="Leave unchanged to follow the catalogue price. Type an amount to set the price you agreed.",
+    )
+
+    class Meta:
+        model = Booking
+        fields = (
+            "status", "date", "slot", "service_type", "vehicle_type", "addons",
+            "customer_name", "customer_email", "customer_phone", "address",
+            "notes", "admin_notes", "total_price",
+        )
+        widgets = {
+            "address": forms.Textarea(attrs={"rows": 3}),
+            "notes": forms.Textarea(attrs={"rows": 3}),
+            "admin_notes": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    PRICING_FIELDS = {"service_type", "vehicle_type", "addons"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        booking = self.instance
+        self.creating = booking.pk is None
+
+        def usable(model, current_ids):
+            # Active items, plus whatever this booking already uses (even if since deactivated).
+            return model.objects.filter(Q(is_active=True) | Q(pk__in=list(current_ids)))
+
+        self.fields["service_type"].queryset = usable(
+            ServiceType, [booking.service_type_id] if booking.service_type_id else []
+        )
+        self.fields["vehicle_type"].queryset = usable(
+            VehicleType, [booking.vehicle_type_id] if booking.vehicle_type_id else []
+        )
+        self.fields["addons"].queryset = usable(
+            AddOn, booking.addons.values_list("pk", flat=True) if booking.pk else []
+        )
+        if not self.creating:
+            del self.fields["status"]  # use the Confirm / Reject / Cancel buttons on the detail page
+
+    def clean(self):
+        cleaned = super().clean()
+        service, vehicle = cleaned.get("service_type"), cleaned.get("vehicle_type")
+
+        if service:
+            if service.is_full_day:
+                cleaned["slot"] = FULL_DAY
+            elif cleaned.get("slot") not in SINGLE_SLOTS:
+                self.add_error("slot", "Choose morning or afternoon.")
+
+        if service and vehicle and (self.creating or self.PRICING_FIELDS & set(self.changed_data)):
+            try:
+                quote(service, vehicle, cleaned.get("addons") or [])
+            except ValueError as exc:
+                self.add_error("vehicle_type", str(exc))
+        return cleaned
+
+    @transaction.atomic
+    def save(self, commit=True):
+        """Always saves (booking and add-ons together); `commit` is ignored."""
+        booking = super().save(commit=False)
+        cleaned = self.cleaned_data
+
+        if self.creating or self.PRICING_FIELDS & set(self.changed_data):
+            service_price, addons_price, computed = quote(
+                booking.service_type, booking.vehicle_type, cleaned.get("addons") or []
+            )
+            booking.service_price, booking.addons_price = service_price, addons_price
+            if "total_price" not in self.changed_data:  # staff didn't type a price: follow the catalogue
+                booking.total_price = computed
+
+        booking.save()
+        self.save_m2m()
+        return booking

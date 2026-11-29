@@ -21,6 +21,13 @@
                         {{ b.date|date:"D, j M Y" }}
                     </td>
 
+                    <td>
+                        {{ b.date|date:"D, j M Y" }}
+                        <div class="muted">
+                            {{ b.get_slot_display }}
+                        </div>
+                    </td>
+
                     <!-- Customer information -->
                     <td>
                         <span class="primary-text">

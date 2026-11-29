@@ -1,0 +1,250 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+
+{% block title %}
+  {% if object %}Edit booking{% else %}New booking{% endif %}
+{% endblock %}
+
+{% block eyebrow %}
+  <a href="{% url 'dashboard:booking-list' %}">Bookings</a>
+  <span class="breadcrumb-separator">/</span>
+  {% if object %}{{ object.reference }}{% else %}New booking{% endif %}
+{% endblock %}
+
+{% block page_title %}
+  {% if object %}Edit booking{% else %}Create a booking{% endif %}
+{% endblock %}
+
+{% block page_subtitle %}
+  {% if object %}
+    Update booking information and customer details.
+  {% else %}
+    Create a new booking for a customer visiting Ash Detailing.
+  {% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'dashboard/css/booking-form.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<form method="post" class="booking-form">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="booking-form__errors">
+      {{ form.non_field_errors }}
+    </div>
+  {% endif %}
+
+  <div class="booking-form__layout">
+
+    <!-- Main form column -->
+    <div class="booking-form__main">
+
+      <!-- Booking details -->
+      <section class="booking-section">
+        <div class="booking-section__header">
+          <div class="booking-section__icon">
+            <span class="icon">01</span>
+          </div>
+
+          <div>
+            <h2>Booking details</h2>
+            <p>Configure the service and appointment information.</p>
+          </div>
+        </div>
+
+        <div class="booking-section__body">
+
+          {% if form.status %}
+            <div class="form-field">
+              {% include "dashboard/catalogue/_field.html" with field=form.status %}
+            </div>
+          {% endif %}
+
+          <div class="form-grid form-grid--two">
+            <div class="form-field">
+              {% include "dashboard/catalogue/_field.html" with field=form.date %}
+            </div>
+
+            <div class="form-field">
+              {% include "dashboard/catalogue/_field.html" with field=form.slot %}
+            </div>
+          </div>
+
+          <div class="form-grid form-grid--two">
+            <div class="form-field">
+              {% include "dashboard/catalogue/_field.html" with field=form.service_type %}
+            </div>
+
+            <div class="form-field">
+              {% include "dashboard/catalogue/_field.html" with field=form.vehicle_type %}
+            </div>
+          </div>
+
+          <!-- Add-ons -->
+          <div class="form-field">
+            <div class="field-heading">
+              <label>Add-on services</label>
+              <span class="field-hint">Optional</span>
+            </div>
+
+            <div class="booking-addons">
+              {% for cb in form.addons %}
+                <label class="booking-addon">
+                  {{ cb.tag }}
+                  <span class="booking-addon__checkbox"></span>
+                  <span class="booking-addon__label">
+                    {{ cb.choice_label }}
+                  </span>
+                </label>
+              {% empty %}
+                <div class="booking-addons__empty">
+                  No add-on services are currently available.
+                </div>
+              {% endfor %}
+            </div>
+
+            {% for error in form.addons.errors %}
+              <div class="error">{{ error }}</div>
+            {% endfor %}
+          </div>
+
+          <div class="form-field form-field--price">
+            {% include "dashboard/catalogue/_field.html" with field=form.total_price %}
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Customer details -->
+      <section class="booking-section">
+        <div class="booking-section__header">
+          <div class="booking-section__icon">
+            <span class="icon">02</span>
+          </div>
+
+          <div>
+            <h2>Customer information</h2>
+            <p>Enter the customer's contact and location details.</p>
+          </div>
+        </div>
+
+        <div class="booking-section__body">
+
+          <div class="form-field">
+            {% include "dashboard/catalogue/_field.html" with field=form.customer_name %}
+          </div>
+
+          <div class="form-grid form-grid--two">
+            <div class="form-field">
+              {% include "dashboard/catalogue/_field.html" with field=form.customer_phone %}
+            </div>
+
+            <div class="form-field">
+              {% include "dashboard/catalogue/_field.html" with field=form.customer_email %}
+            </div>
+          </div>
+
+          <div class="form-field">
+            {% include "dashboard/catalogue/_field.html" with field=form.address %}
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Notes -->
+      <section class="booking-section">
+        <div class="booking-section__header">
+          <div class="booking-section__icon">
+            <span class="icon">03</span>
+          </div>
+
+          <div>
+            <h2>Additional notes</h2>
+            <p>Keep track of customer requests and internal instructions.</p>
+          </div>
+        </div>
+
+        <div class="booking-section__body">
+
+          <div class="form-field">
+            {% include "dashboard/catalogue/_field.html" with field=form.notes %}
+          </div>
+
+          <div class="form-field">
+            {% include "dashboard/catalogue/_field.html" with field=form.admin_notes %}
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Sidebar -->
+    <aside class="booking-form__sidebar">
+
+      <div class="booking-summary">
+        <div class="booking-summary__top">
+          <span class="booking-summary__eyebrow">BOOKING</span>
+          <div class="booking-summary__icon">
+            <span>AD</span>
+          </div>
+        </div>
+
+        <h3>{% if object %}Update booking{% else %}New appointment{% endif %}</h3>
+
+        <p>
+          {% if object %}
+            Review your changes before saving this booking.
+          {% else %}
+            Check the information before creating the appointment.
+          {% endif %}
+        </p>
+
+        <div class="booking-summary__divider"></div>
+
+        <div class="booking-summary__info">
+          <span>Booking type</span>
+          <strong>In-store / Manual</strong>
+        </div>
+
+        <div class="booking-summary__info">
+          <span>Reference</span>
+          <strong>
+            {% if object %}{{ object.reference }}{% else %}Generated on save{% endif %}
+          </strong>
+        </div>
+
+        <div class="booking-summary__divider"></div>
+
+        <div class="booking-summary__notice">
+          <span class="notice-dot"></span>
+          <p>Make sure the appointment date, time slot, and customer contact information are correct.</p>
+        </div>
+      </div>
+
+      <div class="booking-form__actions">
+        <button class="btn btn-primary booking-submit" type="submit">
+          <span>{% if object %}Save changes{% else %}Create booking{% endif %}</span>
+          <span class="btn-arrow">→</span>
+        </button>
+
+        <a class="btn booking-cancel"
+           href="{% if object %}{% url 'dashboard:booking-detail' object.pk %}{% else %}{% url 'dashboard:booking-list' %}{% endif %}">
+          Cancel
+        </a>
+
+        <p class="booking-form__footer-note">
+          Changes will be saved to your booking records.
+        </p>
+      </div>
+
+    </aside>
+
+  </div>
+</form>
+
+{% endblock %}

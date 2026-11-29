@@ -12,6 +12,8 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="logout"),
 
     path("bookings/", views.BookingListView.as_view(), name="booking-list"),
+    path("bookings/new/", views.BookingCreateView.as_view(), name="booking-create"),
+    path("bookings/<int:pk>/edit/", views.BookingEditView.as_view(), name="booking-edit"),
     path("bookings/<int:pk>/", views.BookingDetailView.as_view(), name="booking-detail"),
     path("bookings/<int:pk>/notes/", views.BookingNotesView.as_view(), name="booking-notes"),
     path("bookings/<int:pk>/confirm/", views.BookingActionView.as_view(), {"action": "confirm"}, name="booking-confirm"),

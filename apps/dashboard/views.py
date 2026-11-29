@@ -9,11 +9,14 @@ from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.views import View
-from django.views.generic import DetailView, ListView, TemplateView
+from django.contrib.messages.views import SuccessMessageMixin
+from django.urls import reverse
+from django.views.generic import CreateView, DetailView, ListView, TemplateView, UpdateView
 
-from apps.bookings.models import Booking
+from apps.bookings.models import BookedSlot, Booking, occupied_slots
 
-from .forms import StaffAuthenticationForm
+from .forms import BookingForm, StaffAuthenticationForm
+
 
 Status = Booking.Status
 
@@ -102,13 +105,16 @@ class BookingDetailView(StaffRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         booking = self.object
-        others = (
+        ctx["same_date"] = (
             Booking.objects.filter(date=booking.date, status__in=[Status.PENDING, Status.CONFIRMED])
             .exclude(pk=booking.pk)
             .select_related("service_type")
         )
-        ctx["same_date"] = others
-        ctx["date_taken"] = any(o.status == Status.CONFIRMED for o in others)
+        ctx["slot_taken"] = (
+            BookedSlot.objects.filter(date=booking.date, slot__in=occupied_slots(booking.slot))
+            .exclude(booking=booking)
+            .exists()
+        )
         return ctx
 
 
@@ -126,7 +132,7 @@ class BookingActionView(StaffRequiredMixin, View):
                 booking.status = new_status
                 booking.save(update_fields=["status", "updated_at"])
         except IntegrityError:  # the unique "one confirmed booking per date" constraint
-            messages.error(request, "Another booking is already confirmed for that date.")
+            messages.error(request, "That time is already taken by another confirmed booking.")
         else:
             messages.success(request, f"Booking {booking.reference} {verb}.")
         return redirect("dashboard:booking-detail", pk=pk)
@@ -142,6 +148,30 @@ class BookingNotesView(StaffRequiredMixin, View):
         messages.success(request, "Notes saved.")
         return redirect("dashboard:booking-detail", pk=pk)
 
+class BookingFormMixin(StaffRequiredMixin, SuccessMessageMixin):
+    model = Booking
+    form_class = BookingForm
+    template_name = "dashboard/booking_form.html"
+    success_message = "Booking saved."
+
+    def get_success_url(self):
+        return reverse("dashboard:booking-detail", args=[self.object.pk])
+
+    def form_valid(self, form):
+        try:
+            return super().form_valid(form)
+        except IntegrityError:  # someone confirmed an overlapping slot a moment ago
+            form.add_error(None, "That time was just taken by another confirmed booking.")
+            return self.form_invalid(form)
+
+
+class BookingCreateView(BookingFormMixin, CreateView):
+    def get_initial(self):
+        return {"status": Booking.Status.CONFIRMED}
+
+
+class BookingEditView(BookingFormMixin, UpdateView):
+    pass
 
 def requests_per_day(days):
     """Bookings created per day (and how many of those are confirmed now), zero-filled."""
