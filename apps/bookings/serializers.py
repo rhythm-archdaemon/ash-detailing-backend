@@ -34,7 +34,7 @@ class ServiceTypeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ServiceType
-        fields = ("id", "name", "summary", "price_on_request", "inclusions", "prices")
+        fields = ("id", "name", "summary", "image", "image_alt", "price_on_request", "inclusions", "prices")
 
 
 class BookingCreateSerializer(serializers.ModelSerializer):
@@ -84,3 +84,23 @@ class BookingCreateSerializer(serializers.ModelSerializer):
         booking = Booking.objects.create(**validated_data, addons_price=addons_price, total_price=total)
         booking.addons.set(addons)
         return booking
+
+
+class CatalogueServicePriceSerializer(serializers.ModelSerializer):
+    vehicle_type = serializers.CharField(source="vehicle_type.name")
+
+    class Meta:
+        model = ServicePrice
+        fields = ("vehicle_type", "price")
+
+
+class CatalogueServiceSerializer(serializers.ModelSerializer):
+    inclusions = serializers.SlugRelatedField(many=True, read_only=True, slug_field="text")
+    prices = CatalogueServicePriceSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = ServiceType
+        fields = (
+            "id", "name", "summary", "image", "image_alt", "slots_required",
+            "price_on_request", "inclusions", "prices",
+        )

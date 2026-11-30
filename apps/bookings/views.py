@@ -34,7 +34,9 @@ class OptionsView(PublicView, APIView):
         )
         return Response(
             {
-                "service_types": ServiceTypeSerializer(services, many=True).data,
+                "service_types": ServiceTypeSerializer(
+                    services, many=True, context={"request": request}
+                ).data,
                 "vehicle_types": VehicleTypeSerializer(VehicleType.objects.filter(is_active=True), many=True).data,
                 "addons": AddOnSerializer(AddOn.objects.filter(is_active=True), many=True).data,
             }

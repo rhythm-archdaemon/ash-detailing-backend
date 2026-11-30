@@ -33,6 +33,11 @@ class VehicleType(models.Model):
 class ServiceType(models.Model):
     name = models.CharField(max_length=100, unique=True)
     summary = models.CharField(max_length=255, blank=True, help_text="Optional one-line intro.")
+    image = models.ImageField(upload_to="services/", blank=True)
+    image_alt = models.CharField(
+        max_length=255, blank=True,
+        help_text="Describe the image for screen readers, e.g. 'A freshly cleaned car interior'.",
+    )
     slots_required = models.PositiveSmallIntegerField(
         choices=[(1, "One slot (morning or afternoon)"), (2, "Full day (both slots)")],
         default=1,
