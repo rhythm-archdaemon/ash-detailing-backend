@@ -30,7 +30,7 @@
 
 
 
-<form method="post" class="service-form">
+<form method="post" enctype="multipart/form-data" class="service-form">
 
     {% csrf_token %}
 
@@ -71,6 +71,42 @@
 
             <div class="field-full">
                 {% include "dashboard/catalogue/_field.html" with field=form.is_active %}
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- Service image -->
+    <section class="service-form-card">
+
+        <div class="service-section-header">
+
+            <div class="section-icon">&#128247;</div>
+
+            <div class="section-heading">
+                <h2>Service Image</h2>
+                <p>Shown on the service card and detail page. Add alt text so it's accessible.</p>
+            </div>
+
+        </div>
+
+        <div class="service-fields">
+
+            {% if form.instance.image %}
+                <div class="field-full">
+                    <img class="service-image-preview"
+                         src="{{ form.instance.image.url }}"
+                         alt="{{ form.instance.image_alt }}">
+                </div>
+            {% endif %}
+
+            <div class="field-full">
+                {% include "dashboard/catalogue/_field.html" with field=form.image %}
+            </div>
+
+            <div class="field-full">
+                {% include "dashboard/catalogue/_field.html" with field=form.image_alt %}
             </div>
 
         </div>

@@ -51,15 +51,20 @@ class ServiceForm(forms.ModelForm):
 
     class Meta:
         model = ServiceType
-        fields = ("name", "summary", "slots_required", "price_on_request", "display_order", "is_active")
+        fields = (
+            "name", "summary", "image", "image_alt",
+            "slots_required", "price_on_request", "display_order", "is_active",
+        )
         labels = {"price_on_request": "Price on request (quoted later)", "slots_required": "Time needed"}
         help_texts = {
             "summary": "Optional one-line intro shown above the bullets.",
+            "image_alt": "Describe the image for screen readers, e.g. 'A freshly cleaned car interior'.",
             "slots_required": "Each day has a morning and an afternoon slot. 'Full day' blocks both.",
             "price_on_request": "Tick for options like 'Not sure'. The prices below are then ignored.",
             "display_order": ORDER_HELP,
             "is_active": ACTIVE_HELP,
         }
+        widgets = {"image": forms.ClearableFileInput(attrs={"accept": "image/*"})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
