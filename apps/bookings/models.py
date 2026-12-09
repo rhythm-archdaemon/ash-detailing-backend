@@ -135,6 +135,7 @@ class Booking(models.Model):
     # Price snapshot (null when the service is quoted later)
     service_price = models.DecimalField(null=True, blank=True, max_digits=10, decimal_places=2)
     addons_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total_price = models.DecimalField(null=True, blank=True, max_digits=10, decimal_places=2)
 
     created_at = models.DateTimeField(auto_now_add=True)

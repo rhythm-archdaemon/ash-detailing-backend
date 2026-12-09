@@ -6,35 +6,51 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from .models import AddOn, Booking, ServicePrice, ServiceType, VehicleType
+from apps.catalogue.pricing import Discounts, apply_discount, quote
 
 MIN_ADVANCE_DAYS = 1  # earliest bookable date = today + this many days
 
 
-class VehicleTypeSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = VehicleType
-        fields = ("id", "name")
-
-
 class AddOnSerializer(serializers.ModelSerializer):
+    final_price = serializers.SerializerMethodField()
+    discount_percent = serializers.SerializerMethodField()
+
     class Meta:
         model = AddOn
-        fields = ("id", "name", "price")
+        fields = ("id", "name", "price", "final_price", "discount_percent")
+
+    def get_discount_percent(self, obj):
+        return str(self.context["discounts"].for_addon(obj.pk))
+
+    def get_final_price(self, obj):
+        return str(apply_discount(obj.price, self.context["discounts"].for_addon(obj.pk)))
 
 
 class ServicePriceSerializer(serializers.ModelSerializer):
+    final_price = serializers.SerializerMethodField()
+
     class Meta:
         model = ServicePrice
-        fields = ("vehicle_type", "price")
+        fields = ("vehicle_type", "price", "final_price")
+
+    def get_final_price(self, obj):
+        return str(apply_discount(obj.price, self.context["discounts"].for_service(obj.service_type_id)))
 
 
 class ServiceTypeSerializer(serializers.ModelSerializer):
-    inclusions = serializers.SlugRelatedField(many=True, read_only=True, slug_field="text")  # list of strings
+    inclusions = serializers.SlugRelatedField(many=True, read_only=True, slug_field="text")
     prices = ServicePriceSerializer(many=True, read_only=True)
+    discount_percent = serializers.SerializerMethodField()
 
     class Meta:
         model = ServiceType
-        fields = ("id", "name", "summary", "image", "image_alt", "price_on_request", "inclusions", "prices")
+        fields = (
+            "id", "name", "summary", "slots_required", "price_on_request",
+            "discount_percent", "inclusions", "prices",
+        )
+
+    def get_discount_percent(self, obj):
+        return str(self.context["discounts"].for_service(obj.pk))
 
 
 class BookingCreateSerializer(serializers.ModelSerializer):

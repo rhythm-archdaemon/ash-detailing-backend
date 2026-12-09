@@ -32,13 +32,12 @@ class OptionsView(PublicView, APIView):
             "inclusions",
             Prefetch("prices", queryset=ServicePrice.objects.filter(vehicle_type__is_active=True)),
         )
+        ctx = {"discounts": Discounts()}
         return Response(
             {
-                "service_types": ServiceTypeSerializer(
-                    services, many=True, context={"request": request}
-                ).data,
+                "service_types": ServiceTypeSerializer(services, many=True, context=ctx).data,
                 "vehicle_types": VehicleTypeSerializer(VehicleType.objects.filter(is_active=True), many=True).data,
-                "addons": AddOnSerializer(AddOn.objects.filter(is_active=True), many=True).data,
+                "addons": AddOnSerializer(AddOn.objects.filter(is_active=True), many=True, context=ctx).data,
             }
         )
 
