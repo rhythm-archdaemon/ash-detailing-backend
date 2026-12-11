@@ -7,10 +7,15 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import SINGLE_SLOTS, AddOn, ServicePrice, ServiceType, VehicleType
-from .serializers import (
-    AddOnSerializer, BookingCreateSerializer, ServiceTypeSerializer, VehicleTypeSerializer,
+from .models import SINGLE_SLOTS
+from apps.catalogue.models import AddOn, ServicePrice, ServiceType, VehicleType
+from apps.catalogue.pricing import Discounts
+from apps.catalogue.serializers import (
+    AddOnPublicSerializer,
+    ServicePublicSerializer,
+    VehicleTypePublicSerializer,
 )
+from .serializers import BookingCreateSerializer
 from .services import taken_by_date, taken_slots
 
 

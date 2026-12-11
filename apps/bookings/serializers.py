@@ -5,7 +5,8 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import AddOn, Booking, ServicePrice, ServiceType, VehicleType
+from .models import Booking
+from apps.catalogue.models import AddOn, ServicePrice, ServiceType, VehicleType
 from apps.catalogue.pricing import Discounts, apply_discount, quote
 
 MIN_ADVANCE_DAYS = 1  # earliest bookable date = today + this many days

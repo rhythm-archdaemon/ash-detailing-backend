@@ -1,6 +1,7 @@
 from decimal import Decimal
 
-from .models import BookedSlot, ServicePrice
+from .models import Booking, BookedSlot
+from apps.catalogue.models import AddOn, ServicePrice, ServiceType, VehicleType
 
 
 def taken_slots(day):
@@ -21,18 +22,30 @@ def taken_by_date(start, end):
     return result
 
 
-def quote(service, vehicle, addons):
-    """Returns (service_price or None, addons_price, total or None).
+class BookingError(Exception):
+    def __init__(self, message, code="invalid"):
+        super().__init__(message)
+        self.code = code
 
-    Raises ValueError if the service has no price for this vehicle type."""
-    addons_price = sum((a.price for a in addons), Decimal("0"))
-    if service.price_on_request:
-        return None, addons_price, None
-    price = (
-        ServicePrice.objects.filter(service_type=service, vehicle_type=vehicle)
-        .values_list("price", flat=True)
-        .first()
-    )
-    if price is None:
-        raise ValueError("This service is not offered for the selected vehicle type.")
-    return price, addons_price, price + addons_price
+
+# action -> (status it requires, status it moves to, past tense)
+TRANSITIONS = {
+    "confirm": (Booking.Status.PENDING, Booking.Status.CONFIRMED, "confirmed"),
+    "reject": (Booking.Status.PENDING, Booking.Status.REJECTED, "rejected"),
+    "cancel": (Booking.Status.CONFIRMED, Booking.Status.CANCELLED, "cancelled"),
+}
+
+
+def transition_booking(booking_id, action):
+    """The one place the confirm/reject/cancel rules live."""
+    required, new_status, verb = TRANSITIONS[action]
+    try:
+        with transaction.atomic():
+            booking = Booking.objects.select_for_update().get(pk=booking_id)
+            if booking.status != required:
+                raise BookingError(f"Only {required.label.lower()} bookings can be {verb}.", code="wrong_status")
+            booking.status = new_status
+            booking.save(update_fields=["status", "updated_at"])
+    except IntegrityError:  # the slot constraint refused an overlapping confirmation
+        raise BookingError("That time is already taken by another confirmed booking.", code="slot_taken")
+    return booking

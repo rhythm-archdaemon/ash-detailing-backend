@@ -5,13 +5,13 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from apps.bookings.models import AddOn, ServiceInclusion, ServicePrice, ServiceType, VehicleType
+from apps.catalogue.models import AddOn, ServiceInclusion, ServicePrice, ServiceType, VehicleType
 from django.db.models import Q
 
 from apps.bookings.models import (
-    FULL_DAY, SINGLE_SLOTS, SLOT_CHOICES, AddOn, Booking, ServiceInclusion, ServicePrice, ServiceType, VehicleType,
+    FULL_DAY, SINGLE_SLOTS, SLOT_CHOICES, Booking
 )
-from apps.bookings.services import quote
+from apps.catalogue.pricing import quote
 
 ACTIVE_HELP = "Untick to hide this from the booking form. Past bookings are not affected."
 ORDER_HELP = "Lower numbers appear first."

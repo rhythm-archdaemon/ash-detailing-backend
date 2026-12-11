@@ -26,11 +26,14 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     
+    'drf_spectacular',
     'rest_framework',
     'corsheaders',
     'apps.users',
     'apps.bookings',
     'apps.dashboard',
+    'apps.staff',
+    'apps.catalogue',
 ]
 
 MIDDLEWARE = [
@@ -57,10 +60,20 @@ LOGOUT_REDIRECT_URL = "dashboard:login"
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
 
 REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    "DEFAULT_THROTTLE_RATES": {"booking_create": "10/hour", "booking_read": "120/minute", "catalogue_read": "120/minute",},
+    "DEFAULT_THROTTLE_RATES": {"booking_create": "10/hour", "booking_read": "120/minute", "catalogue_read": "120/minute", "staff_login": "10/minute"},
 }
 
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Your API Title",
+    "DESCRIPTION": "API description",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,  # hides the schema endpoint itself inside Swagger/ReDoc
+}
+
+SESSION_COOKIE_AGE = 60 * 60 * 12
 
 ROOT_URLCONF = 'config.urls'
 
