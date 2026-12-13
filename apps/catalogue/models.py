@@ -1,10 +1,8 @@
-from django.db import models
 from decimal import Decimal
+
 from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
 from django.db.models import Q
-
-
-# Create your models here.
 
 price_field = {
     "max_digits": 10,
@@ -58,7 +56,9 @@ class ServiceType(models.Model):
 class ServiceInclusion(models.Model):
     """One bullet point in a service's 'what's included' list."""
 
-    service_type = models.ForeignKey(ServiceType, on_delete=models.CASCADE, related_name="inclusions")
+    service_type = models.ForeignKey(
+        ServiceType, on_delete=models.CASCADE, related_name="inclusions"
+    )
     text = models.CharField(max_length=255)
     display_order = models.PositiveSmallIntegerField(default=0)
 
@@ -77,8 +77,11 @@ class ServicePrice(models.Model):
     price = models.DecimalField(**price_field)
 
     class Meta:
+        ordering = ["vehicle_type__display_order", "vehicle_type__name"]
         constraints = [
-            models.UniqueConstraint(fields=["service_type", "vehicle_type"], name="uniq_price_per_service_vehicle")
+            models.UniqueConstraint(
+                fields=["service_type", "vehicle_type"], name="uniq_price_per_service_vehicle"
+            )
         ]
 
     def __str__(self):
@@ -110,7 +113,9 @@ class Discount(models.Model):
     service_type = models.ForeignKey(
         ServiceType, null=True, blank=True, on_delete=models.CASCADE, related_name="discounts"
     )
-    addon = models.ForeignKey(AddOn, null=True, blank=True, on_delete=models.CASCADE, related_name="discounts")
+    addon = models.ForeignKey(
+        AddOn, null=True, blank=True, on_delete=models.CASCADE, related_name="discounts"
+    )
     percent = models.DecimalField(
         max_digits=5, decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(Decimal("100"))],
@@ -128,6 +133,8 @@ class Discount(models.Model):
                     | Q(scope="ADDON", service_type__isnull=True, addon__isnull=False)
                 ),
             ),
+            # NULLs never collide in a unique constraint, so these only limit rows that
+            # actually point at a service or add-on.
             models.UniqueConstraint(fields=["service_type"], name="one_discount_per_service"),
             models.UniqueConstraint(fields=["addon"], name="one_discount_per_addon"),
             models.UniqueConstraint(

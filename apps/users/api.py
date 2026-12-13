@@ -1,3 +1,4 @@
+"""Base classes shared by every API view in the project."""
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAdminUser

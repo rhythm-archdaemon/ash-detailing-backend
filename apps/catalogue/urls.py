@@ -10,6 +10,10 @@ router.register("manage/addons", views.AddOnViewSet, basename="manage-addon")
 
 urlpatterns = [
     path("options/", views.OptionsView.as_view(), name="catalogue-options"),
-    path("manage/discounts/all-services/", views.AllServicesDiscountView.as_view(), name="manage-all-services-discount"),
+    path(
+        "manage/discounts/all-services/",
+        views.AllServicesDiscountView.as_view(),
+        name="manage-all-services-discount",
+    ),
     *router.urls,
 ]

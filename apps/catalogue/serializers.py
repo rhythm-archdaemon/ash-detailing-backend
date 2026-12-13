@@ -7,10 +7,15 @@ from .models import AddOn, ServiceType, VehicleType
 from .pricing import Discounts, apply_discount
 from .services import KEEP, CatalogueError, check_service_rules, save_service, set_discount
 
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
 
 def _discounts(serializer):
-    """One Discounts lookup per request, shared by nested serializers."""
-    return serializer.context.setdefault("discounts", Discounts())
+    """One Discounts lookup per request, shared by every nested serializer."""
+    ctx = serializer.context
+    if "discounts" not in ctx:
+        ctx["discounts"] = Discounts()
+    return ctx["discounts"]
 
 
 def read_discount(obj):
@@ -18,7 +23,8 @@ def read_discount(obj):
     return {"percent": str(rows[0].percent), "is_active": rows[0].is_active} if rows else None
 
 
-# ── Public: what customers see (prices are final, after discounts) ──────
+# -- Public: what customers see (prices are final, after discounts) ----------
+
 
 class VehicleTypePublicSerializer(serializers.ModelSerializer):
     class Meta:
@@ -34,10 +40,10 @@ class AddOnPublicSerializer(serializers.ModelSerializer):
         model = AddOn
         fields = ("id", "name", "price", "final_price", "discount_percent")
 
-    def get_discount_percent(self, obj):
+    def get_discount_percent(self, obj) -> str:
         return str(_discounts(self).for_addon(obj.pk))
 
-    def get_final_price(self, obj):
+    def get_final_price(self, obj) -> str:
         return str(apply_discount(obj.price, _discounts(self).for_addon(obj.pk)))
 
 
@@ -46,7 +52,7 @@ class ServicePricePublicSerializer(serializers.Serializer):
     price = serializers.DecimalField(max_digits=10, decimal_places=2)
     final_price = serializers.SerializerMethodField()
 
-    def get_final_price(self, obj):
+    def get_final_price(self, obj) -> str:
         return str(apply_discount(obj.price, _discounts(self).for_service(obj.service_type_id)))
 
 
@@ -63,15 +69,17 @@ class ServicePublicSerializer(serializers.ModelSerializer):
             "discount_percent", "inclusions", "prices",
         )
 
-    def get_discount_percent(self, obj):
+    def get_discount_percent(self, obj) -> str:
         return str(_discounts(self).for_service(obj.pk))
 
 
-# ── Manage: what staff read and write ───────────────────────────────────
+# -- Manage: what staff read and write ----------------------------------------
+
 
 class DiscountInputSerializer(serializers.Serializer):
     percent = serializers.DecimalField(
-        max_digits=5, decimal_places=2, min_value=Decimal("0.01"), max_value=Decimal("100"), allow_null=True
+        max_digits=5, decimal_places=2, min_value=Decimal("0.01"), max_value=Decimal("100"),
+        allow_null=True,
     )  # null removes the discount
     is_active = serializers.BooleanField(default=True)
 
@@ -89,7 +97,8 @@ class AddOnManageSerializer(serializers.ModelSerializer):
         model = AddOn
         fields = ("id", "name", "price", "display_order", "is_active", "discount")
 
-    def _apply_discount(self, addon, discount):
+    @staticmethod
+    def _apply_discount(addon, discount):
         if discount is KEEP:
             return
         percent, active = (None, True) if discount is None else (discount["percent"], discount["is_active"])
@@ -112,7 +121,9 @@ class AddOnManageSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data["discount"] = read_discount(instance)
-        data["final_price"] = str(apply_discount(instance.price, _discounts(self).for_addon(instance.pk)))
+        data["final_price"] = str(
+            apply_discount(instance.price, _discounts(self).for_addon(instance.pk))
+        )
         return data
 
 
@@ -134,32 +145,40 @@ class ServiceReadSerializer(serializers.ModelSerializer):
         model = ServiceType
         fields = (
             "id", "name", "summary", "image", "image_alt", "slots_required", "price_on_request",
-            "display_order", "is_active", "inclusions", "prices", "discount", "effective_discount_percent",
+            "display_order", "is_active", "inclusions", "prices", "discount",
+            "effective_discount_percent",
         )
 
-    def get_inclusions(self, obj):
+    def get_inclusions(self, obj) -> list[str]:
         return [i.text for i in obj.inclusions.all()]
 
-    def get_prices(self, obj):
+    def get_prices(self, obj) -> list[dict]:
         percent = _discounts(self).for_service(obj.pk)
         return [
-            {"vehicle_type": p.vehicle_type_id, "price": str(p.price), "final_price": str(apply_discount(p.price, percent))}
+            {
+                "vehicle_type": p.vehicle_type_id,
+                "price": str(p.price),
+                "final_price": str(apply_discount(p.price, percent)),
+            }
             for p in obj.prices.all()
         ]
 
-    def get_discount(self, obj):
+    def get_discount(self, obj) -> dict | None:
         return read_discount(obj)
 
-    def get_effective_discount_percent(self, obj):
+    def get_effective_discount_percent(self, obj) -> str:
         return str(_discounts(self).for_service(obj.pk))
 
 
 class ServiceWriteSerializer(serializers.ModelSerializer):
     """Create or edit a service with its bullets, per-vehicle prices and discount in one request.
 
-    Fields left out of a PATCH stay as they are. For prices, vehicle types you don't list are untouched."""
+    Fields left out of a PATCH stay as they are. For prices, vehicle types you don't list are
+    untouched."""
 
-    inclusions = serializers.ListField(child=serializers.CharField(max_length=255), required=False)
+    inclusions = serializers.ListField(
+        child=serializers.CharField(max_length=255, allow_blank=True), required=False
+    )  # blank lines are dropped on save
     prices = PriceEntrySerializer(many=True, required=False)
     discount = DiscountInputSerializer(required=False, allow_null=True)
 
@@ -183,14 +202,17 @@ class ServiceWriteSerializer(serializers.ModelSerializer):
         try:
             check_service_rules(
                 is_active=attrs.get("is_active", current.is_active if current else True),
-                price_on_request=attrs.get("price_on_request", current.price_on_request if current else False),
+                price_on_request=attrs.get(
+                    "price_on_request", current.price_on_request if current else False
+                ),
                 prices={**existing, **incoming},
             )
         except CatalogueError as exc:
-            raise serializers.ValidationError({"prices": str(exc)})
+            raise serializers.ValidationError({"prices": str(exc)}) from exc
         return attrs
 
-    def _extras(self, data):
+    @staticmethod
+    def _extras(data):
         extras = {}
         if "inclusions" in data:
             extras["inclusions"] = [t.strip() for t in data.pop("inclusions") if t.strip()]
@@ -216,3 +238,8 @@ class ServiceImageSerializer(serializers.ModelSerializer):
     class Meta:
         model = ServiceType
         fields = ("image",)
+
+    def validate_image(self, image):
+        if image.size > MAX_IMAGE_BYTES:
+            raise serializers.ValidationError("Images must be 5 MB or smaller.")
+        return image

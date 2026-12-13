@@ -1,7 +1,7 @@
 from django.contrib import admin
-from .models import AddOn, ServiceInclusion, ServicePrice, ServiceType, VehicleType
 
-# Register your models here.
+from .models import AddOn, Discount, ServiceInclusion, ServicePrice, ServiceType, VehicleType
+
 
 class ServiceInclusionInline(admin.TabularInline):
     model = ServiceInclusion
@@ -32,3 +32,8 @@ class AddOnAdmin(admin.ModelAdmin):
     list_display = ("name", "price", "display_order", "is_active")
     list_editable = ("price", "display_order", "is_active")
 
+
+@admin.register(Discount)
+class DiscountAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "scope", "percent", "is_active", "updated_at")
+    list_filter = ("scope", "is_active")
