@@ -1,45 +1,39 @@
 [project]
-name = "backend"
-version = "0.1.0"
-description = "Add your description here"
+name = "ash-detailing-backend"
+version = "0.2.0"
+description = "Booking API for Ash Mobile Hand Carwash & Detailing"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 dependencies = [
-    "django>=6.1.3",
+    "django>=6.1",
     "django-cors-headers>=4.9.0",
     "django-environ>=0.14.0",
     "djangorestframework>=3.18.3",
-    "gunicorn>=27.0.1",
-    "pillow>=13.0.0",
-    "psycopg[binary]>=3.3.9",
-    "whitenoise>=6.12.0",
+    "drf-spectacular>=0.30.0",
+    "gunicorn>=23.0.0",
+    "pillow>=11.0.0",
+    "psycopg[binary]>=3.2.0",
+    "whitenoise>=6.9.0",
 ]
-
-[project.scripts]
-backend = "backend:main"
-
-[build-system]
-requires = ["uv_build>=0.13.7,<0.14.0"]
-build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "django-debug-toolbar>=8.0.0",
-    "django-stubs>=6.1.2",
-    "mypy>=2.4.1",
-    "pytest>=9.2.0",
-    "pytest-django>=4.14.0",
-    "ruff>=0.17.5",
+    "pytest>=8.0.0",
+    "pytest-django>=4.9.0",
+    "ruff>=0.8.0",
 ]
 
-#pytest and ruff config
+[tool.uv]
+package = false  # an application, not a library: nothing to build or install
+
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "config.settings"
+DJANGO_SETTINGS_MODULE = "config.settings_test"
 python_files = ["test_*.py"]
-testpaths = ["tests", "apps"]
+testpaths = ["test"]
+addopts = "-q"
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 extend-exclude = ["migrations"]
 
 [tool.ruff.lint]
