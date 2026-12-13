@@ -1,7 +1,8 @@
+"""The one place prices are worked out. Everything else asks for a Quote."""
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
-from .models import AddOn, Discount, ServicePrice, ServiceType
+from .models import Discount, ServicePrice
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0")
@@ -38,14 +39,15 @@ class Discounts:
 @dataclass(frozen=True)
 class Quote:
     service_price: Decimal | None  # after discount; None when the service is quoted later
-    addons_price: Decimal          # after discount
-    discount_amount: Decimal       # total saved against list prices
+    addons_price: Decimal  # after discount
+    discount_amount: Decimal  # total saved against list prices
     total: Decimal | None
 
 
 def quote(service, vehicle, addons, discounts=None):
     """Price a booking. Raises ValueError if the service isn't offered for this vehicle type."""
     discounts = discounts if discounts is not None else Discounts()
+    addons = list(addons)
     list_addons = sum((a.price for a in addons), ZERO)
     addons_price = sum((apply_discount(a.price, discounts.for_addon(a.pk)) for a in addons), ZERO)
     saved = list_addons - addons_price
@@ -61,23 +63,6 @@ def quote(service, vehicle, addons, discounts=None):
     if list_price is None:
         raise ValueError("This service is not offered for the selected vehicle type.")
     service_price = apply_discount(list_price, discounts.for_service(service.pk))
-    return Quote(service_price, addons_price, saved + (list_price - service_price), service_price + addons_price)
-
-
-def catalogue_pricing():
-    """Final (discounted) prices as plain data for the dashboard booking form's live price panel."""
-    discounts = Discounts()
-    return {
-        "services": {
-            str(s.pk): {
-                "onRequest": s.price_on_request,
-                "fullDay": s.is_full_day,
-                "prices": {
-                    str(p.vehicle_type_id): str(apply_discount(p.price, discounts.for_service(s.pk)))
-                    for p in s.prices.all()
-                },
-            }
-            for s in ServiceType.objects.prefetch_related("prices")
-        },
-        "addons": {str(a.pk): str(apply_discount(a.price, discounts.for_addon(a.pk))) for a in AddOn.objects.all()},
-    }
+    return Quote(
+        service_price, addons_price, saved + (list_price - service_price), service_price + addons_price
+    )

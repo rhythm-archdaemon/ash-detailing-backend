@@ -1,23 +1,20 @@
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator, RegexValidator
+from django.core.validators import RegexValidator
 from django.db import models, transaction
 from django.utils.crypto import get_random_string
+
 from apps.catalogue.models import AddOn, ServiceType, VehicleType
 
-MORNING, AFTERNOON, FULL_DAY = "MORNING", "AFTERNOON", "FULL_DAY"
-SINGLE_SLOTS = (MORNING, AFTERNOON)
-SLOT_CHOICES = [(MORNING, "Morning"), (AFTERNOON, "Afternoon")]
-BOOKING_SLOT_CHOICES = [*SLOT_CHOICES, (FULL_DAY, "Full day")]
-
-
-def occupied_slots(slot):
-    """The single slots taken up by a booking with this slot value."""
-    return SINGLE_SLOTS if slot == FULL_DAY else (slot,)
-
+from .slots import (
+    BOOKING_SLOT_CHOICES,
+    FULL_DAY,
+    SLOT_CHOICES,
+    SlotError,
+    occupied_slots,
+    resolve_slot,
+)
 
 phone_validator = RegexValidator(r"^\+?[0-9][0-9\s\-]{6,19}$", "Enter a valid phone number.")
-price_field = {"max_digits": 10, "decimal_places": 2, "validators": [MinValueValidator(0)]}
-
 
 SLOT_SYNC_FIELDS = {"status", "date", "slot"}
 
@@ -26,29 +23,30 @@ class Booking(models.Model):
     class Status(models.TextChoices):
         PENDING = "PENDING", "Pending"
         CONFIRMED = "CONFIRMED", "Confirmed"
-        REJECTED = "REJECTED", "Rejected"    # admin declined a pending request
+        REJECTED = "REJECTED", "Rejected"  # staff declined a pending request
         CANCELLED = "CANCELLED", "Cancelled"  # a confirmed booking later cancelled
 
     reference = models.CharField(max_length=8, unique=True, editable=False)
     date = models.DateField()
-    # Default FULL_DAY applies to rows created before time slots existed: they used to block the whole date.
     slot = models.CharField(max_length=10, choices=BOOKING_SLOT_CHOICES, default=FULL_DAY)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
 
-    # Customer details (no accounts yet, so stored directly on the booking)
+    # Customer details (no customer accounts, so they're stored on the booking)
     customer_name = models.CharField(max_length=120)
-    customer_email = models.EmailField(blank=True)  # optional for phone bookings; the public form still requires it
+    customer_email = models.EmailField(blank=True)  # the public form requires it; staff may skip it
     customer_phone = models.CharField(max_length=20, validators=[phone_validator])
     address = models.TextField()
 
-    # Service details
-    service_type = models.ForeignKey(ServiceType, on_delete=models.PROTECT, related_name="catalogue")
-    vehicle_type = models.ForeignKey(VehicleType, on_delete=models.PROTECT, related_name="catalogue")
-    addons = models.ManyToManyField(AddOn, blank=True, related_name="catalogue")
-    notes = models.TextField("customer notes", blank=True, help_text="Parking details, anything we should know.")
-    admin_notes = models.TextField(blank=True, help_text="Internal only. Never exposed by the API.")
+    # What was booked
+    service_type = models.ForeignKey(ServiceType, on_delete=models.PROTECT, related_name="bookings")
+    vehicle_type = models.ForeignKey(VehicleType, on_delete=models.PROTECT, related_name="bookings")
+    addons = models.ManyToManyField(AddOn, blank=True, related_name="bookings")
+    notes = models.TextField(
+        "customer notes", blank=True, help_text="Parking details, anything we should know."
+    )
+    admin_notes = models.TextField(blank=True, help_text="Internal only. Never exposed publicly.")
 
-    # Price snapshot (null when the service is quoted later)
+    # Price snapshot, so later catalogue changes don't rewrite history (null = quoted later)
     service_price = models.DecimalField(null=True, blank=True, max_digits=10, decimal_places=2)
     addons_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -64,20 +62,6 @@ class Booking(models.Model):
     def __str__(self):
         return f"{self.reference} · {self.customer_name} · {self.date}"
 
-    def clean(self):
-        if not (self.service_type_id and self.date and self.slot):
-            return
-        if self.service_type.is_full_day != (self.slot == FULL_DAY):
-            raise ValidationError(
-                {"slot": "Full-day services must use 'Full day'; other services need morning or afternoon."}
-            )
-        if self.status == self.Status.CONFIRMED:
-            taken = BookedSlot.objects.filter(date=self.date, slot__in=occupied_slots(self.slot))
-            if self.pk:
-                taken = taken.exclude(booking_id=self.pk)
-            if taken.exists():
-                raise ValidationError({"slot": "That time is already taken by another confirmed booking."})
-
     def save(self, *args, **kwargs):
         if not self.reference:
             self.reference = self._generate_reference()
@@ -86,6 +70,19 @@ class Booking(models.Model):
             super().save(*args, **kwargs)
             if update_fields is None or SLOT_SYNC_FIELDS & set(update_fields):
                 self._sync_slots()
+
+    def clean(self):
+        """Used by the Django admin. The staff and public APIs go through services.py instead."""
+        if not (self.service_type_id and self.date):
+            return
+        try:
+            self.slot = resolve_slot(self.service_type, self.slot)
+        except SlotError as exc:
+            raise ValidationError({"slot": str(exc)}) from exc
+        if self.status == self.Status.CONFIRMED and BookedSlot.conflicts(
+            self.date, self.slot, exclude_booking_id=self.pk
+        ):
+            raise ValidationError({"slot": "That time is already taken by another confirmed booking."})
 
     def _sync_slots(self):
         """Confirmed bookings hold their slots; everything else holds none."""
@@ -104,7 +101,9 @@ class Booking(models.Model):
 
 
 class BookedSlot(models.Model):
-    """One row = one slot on one date held by a CONFIRMED booking. The unique constraint prevents double-booking."""
+    """One row = one slot on one date held by a CONFIRMED booking.
+
+    The unique constraint is what really prevents double-booking, even under concurrency."""
 
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="slots")
     date = models.DateField()
@@ -115,3 +114,11 @@ class BookedSlot(models.Model):
 
     def __str__(self):
         return f"{self.date} {self.slot}"
+
+    @classmethod
+    def conflicts(cls, date, slot, exclude_booking_id=None):
+        """True if a confirmed booking already holds any slot that `slot` would need."""
+        taken = cls.objects.filter(date=date, slot__in=occupied_slots(slot))
+        if exclude_booking_id is not None:
+            taken = taken.exclude(booking_id=exclude_booking_id)
+        return taken.exists()

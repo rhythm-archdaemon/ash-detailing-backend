@@ -1,28 +1,21 @@
-import re
-
+"""Rules for saving catalogue items, shared by the API serializers."""
 from django.db import transaction
 
 from .models import Discount, ServiceInclusion, ServicePrice, ServiceType
 
 KEEP = object()  # "leave this alone", as opposed to None, which means "remove it"
-_BULLET = re.compile(r"^[-*\u2022]\s+")
 
 
 class CatalogueError(ValueError):
-    """A catalogue rule was broken; the API and the forms turn it into a field error."""
-
-
-def parse_inclusions(text):
-    """'- Hand wash\n\nVacuum' -> ['Hand wash', 'Vacuum']"""
-    lines = [_BULLET.sub("", line.strip()) for line in text.splitlines()]
-    return [line for line in lines if line]
+    """A catalogue rule was broken; the API turns it into a field error."""
 
 
 def check_service_rules(*, is_active, price_on_request, prices):
     """prices is {vehicle_type_id: price or None}."""
     if is_active and not price_on_request and not any(p is not None for p in prices.values()):
         raise CatalogueError(
-            "An active service needs a price for at least one vehicle type, or tick 'Price on request'."
+            "An active service needs a price for at least one vehicle type, "
+            "or set price_on_request."
         )
 
 
@@ -51,7 +44,8 @@ def save_service(service, *, inclusions=None, prices=None, discount=KEEP):
     """Save an already-validated service together with its related rows.
 
     inclusions: list of strings, order kept (None leaves them alone).
-    prices: {vehicle_type_id: price, or None to stop offering it} (vehicle types not listed are untouched).
+    prices: {vehicle_type_id: price, or None to stop offering it}; vehicle types not listed
+        are untouched.
     discount: (percent or None, is_active), or KEEP to leave it alone.
     """
     service.save()
