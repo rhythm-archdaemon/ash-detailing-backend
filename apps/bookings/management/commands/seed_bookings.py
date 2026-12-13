@@ -1,4 +1,4 @@
-"""Create fake bookings so the dashboard, chart and tables have something to show.
+"""Create fake bookings so the staff dashboard and chart have something to show.
 
     uv run python manage.py seed_bookings
     uv run python manage.py seed_bookings --count 300 --days 30 --seed 42
@@ -13,15 +13,21 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.bookings.models import (
-    FULL_DAY, SINGLE_SLOTS, AddOn, Booking, ServiceInclusion, ServicePrice, ServiceType, VehicleType,
+from apps.bookings.models import Booking
+from apps.bookings.slots import FULL_DAY, SINGLE_SLOTS
+from apps.catalogue.models import (
+    AddOn,
+    ServiceInclusion,
+    ServicePrice,
+    ServiceType,
+    VehicleType,
 )
-from apps.bookings.services import quote
+from apps.catalogue.pricing import quote
 
 # Reserved fictional phone range. It is also how --clear recognises demo bookings.
 DEMO_PHONE_PREFIX = "+1 555 01"
 
-FIRST = ["Sam", "Priya", "Alex", "Anita", "Rohan", "Maya", "Jordan", "Kiran", "Elena", "Omar", "Nina", "Diego"]
+FIRST = ["Sam", "Priya", "Alex", "Anita", "Rohan", "Maya", "Jordan", "Kiran", "Elena", "Omar"]
 LAST = ["Sharma", "Rai", "Lopez", "Karki", "Nguyen", "Adams", "Thapa", "Silva", "Khan", "Murphy"]
 STREETS = ["Maple Street", "Station Road", "Park Avenue", "Hill Road", "Lake View", "Garden Lane"]
 NOTES = [
@@ -32,7 +38,7 @@ STATUSES = ["PENDING", "CONFIRMED", "REJECTED", "CANCELLED"]
 
 
 class Command(BaseCommand):
-    help = "Create fake bookings for testing the dashboard."
+    help = "Create fake bookings for testing the staff dashboard."
 
     def add_arguments(self, parser):
         parser.add_argument("--count", type=int, default=120, help="How many bookings to create.")
@@ -43,7 +49,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         if not settings.DEBUG and not opts["force"]:
-            raise CommandError("Refusing to create fake bookings while DEBUG is off. Use --force if you mean it.")
+            raise CommandError("Refusing to create fake bookings while DEBUG is off. Use --force.")
 
         demo = Booking.objects.filter(customer_phone__startswith=DEMO_PHONE_PREFIX)
         if opts["clear"]:
@@ -59,7 +65,9 @@ class Command(BaseCommand):
         vehicles = list(VehicleType.objects.filter(is_active=True))
         addons = list(AddOn.objects.filter(is_active=True))
         priced = set(ServicePrice.objects.values_list("service_type_id", "vehicle_type_id"))
-        combos = [(s, v) for s in services for v in vehicles if s.price_on_request or (s.pk, v.pk) in priced]
+        combos = [
+            (s, v) for s in services for v in vehicles if s.price_on_request or (s.pk, v.pk) in priced
+        ]
         if not combos:
             raise CommandError("No bookable service and vehicle combinations. Add services with prices first.")
 
@@ -83,7 +91,7 @@ class Command(BaseCommand):
             )
             service, vehicle = rng.choice(combos)
             chosen = rng.sample(addons, min(len(addons), rng.choices([0, 1, 2, 3], [4, 3, 2, 1])[0]))
-            service_price, addons_price, total = quote(service, vehicle, chosen)
+            q = quote(service, vehicle, chosen)
             first, last = rng.choice(FIRST), rng.choice(LAST)
 
             booking = Booking.objects.create(
@@ -96,9 +104,10 @@ class Command(BaseCommand):
                 service_type=service,
                 vehicle_type=vehicle,
                 notes=rng.choice(NOTES),
-                service_price=service_price,
-                addons_price=addons_price,
-                total_price=total,
+                service_price=q.service_price,
+                addons_price=q.addons_price,
+                discount_amount=q.discount_amount,
+                total_price=q.total,
             )
             booking.addons.set(chosen)
 
@@ -111,14 +120,14 @@ class Command(BaseCommand):
                         booking.save(update_fields=["status", "updated_at"])
                 except IntegrityError:
                     status = "PENDING"  # that slot is already held by another demo booking
-            created[str(status)] += 1
+            created[status] += 1
 
             # created_at is auto-set, so backdate it afterwards (update() skips save()).
             Booking.objects.filter(pk=booking.pk).update(created_at=created_at, updated_at=created_at)
 
         summary = ", ".join(f"{name.lower()}: {n}" for name, n in sorted(created.items()))
         self.stdout.write(self.style.SUCCESS(f"Created {count} demo bookings over {days} days ({summary})."))
-        self.stdout.write("Remove them with: uv run python manage.py seed_bookings --clear")
+        self.stdout.write("Remove them with: python manage.py seed_bookings --clear")
 
     def ensure_catalogue(self):
         """Only if the catalogue is empty, create a small demo one."""
@@ -138,14 +147,19 @@ class Command(BaseCommand):
                 name=name, defaults={"slots_required": slots, "display_order": i}
             )
             for j, text in enumerate(bullets):
-                ServiceInclusion.objects.get_or_create(service_type=service, text=text, defaults={"display_order": j})
+                ServiceInclusion.objects.get_or_create(
+                    service_type=service, text=text, defaults={"display_order": j}
+                )
             for k, vehicle in enumerate(vehicles):
                 ServicePrice.objects.get_or_create(
                     service_type=service, vehicle_type=vehicle, defaults={"price": base + 20 * k}
                 )
-        ServiceType.objects.get_or_create(name="Not sure", defaults={"price_on_request": True, "display_order": 9})
+        ServiceType.objects.get_or_create(
+            name="Not sure", defaults={"price_on_request": True, "display_order": 9}
+        )
         for i, (name, price) in enumerate(
-            [("Pet hair removal", 15), ("Deep shampoo and steam", 30), ("Engine bay clean", 25), ("Clay bar treatment", 35)]
+            [("Pet hair removal", 15), ("Deep shampoo and steam", 30),
+             ("Engine bay clean", 25), ("Clay bar treatment", 35)]
         ):
             AddOn.objects.get_or_create(name=name, defaults={"price": price, "display_order": i})
-        self.stdout.write("No catalogue found: created a small demo one (this is not removed by --clear).")
+        self.stdout.write("No catalogue found: created a small demo one (not removed by --clear).")
