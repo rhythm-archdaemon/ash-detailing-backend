@@ -123,3 +123,11 @@ def test_booking_endpoint_is_throttled(public_client, half, suv):
         for _ in range(11)
     ]
     assert codes[:10] == [201] * 10 and codes[10] == 429
+
+def test_availability_offers_slot_choices(public_client, half, full, suv):
+    confirmed(half, suv, day(), slot="MORNING")
+    url, busy, free = URL + "availability/", day().isoformat(), day(9).isoformat()
+    assert public_client.get(url, {"date": busy, "service": half.pk}).json()["choices"] == ["AFTERNOON"]
+    assert public_client.get(url, {"date": busy, "service": full.pk}).json()["choices"] == []
+    assert public_client.get(url, {"date": free, "service": full.pk}).json()["choices"] == ["FULL_DAY"]
+    assert public_client.get(url, {"date": free, "service": half.pk}).json()["choices"] == ["MORNING", "AFTERNOON"]

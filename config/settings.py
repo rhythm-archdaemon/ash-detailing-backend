@@ -25,7 +25,11 @@ INSTALLED_APPS = [
     "corsheaders",
     "apps.users",
     "apps.catalogue",
+    "apps.memberships",
     "apps.bookings",
+    "apps.gallery",
+    "apps.tools",
+    "apps.diy",
     "apps.staff",
 ]
 
@@ -103,10 +107,15 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_THROTTLE_RATES": {
-        "booking_create": "10/hour",
+        "booking_create": "10/minute",
         "booking_read": "120/minute",
         "catalogue_read": "120/minute",
         "staff_login": "10/minute",
+        "account_register": "10/hour",
+        "account_login": "20/minute",
+        "membership_write": "30/minute",
+        "content_read": "120/minute",
+        "diy_comment": "20/hour",
     },
     # Number of reverse proxies in front of Django (Render: 1). Leave unset locally.
     "NUM_PROXIES": env.int("NUM_PROXIES", default=None),

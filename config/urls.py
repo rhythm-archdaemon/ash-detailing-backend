@@ -9,6 +9,11 @@ urlpatterns = [
     path("api/booking/", include("apps.bookings.urls")),
     path("api/catalogue/", include("apps.catalogue.urls")),
     path("api/staff/", include("apps.staff.urls")),
+    path("api/accounts/", include("apps.users.urls")),
+    path("api/membership/", include("apps.memberships.urls")),
+    path("api/gallery/", include("apps.gallery.urls")),
+    path("api/tools/", include("apps.tools.urls")),
+    path("api/diy/", include("apps.diy.urls")),
 ]
 
 if settings.ENABLE_API_DOCS:

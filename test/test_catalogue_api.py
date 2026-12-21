@@ -39,7 +39,7 @@ def test_options_shows_final_prices_and_slots(public_client, half, pet_hair):
     set_discount(pet_hair, Decimal("20"))
     data = public_client.get("/api/catalogue/options/").json()
     service = data["service_types"][0]
-    assert service["slots_required"] == 1
+    assert service["kind"] == "SPEED"
     assert service["discount_percent"] == "10.00"
     assert {p["final_price"] for p in service["prices"]} == {"90.00", "72.00"}
     assert data["addons"][0]["final_price"] == "12.00"
@@ -61,7 +61,7 @@ def test_staff_can_create_a_service_with_everything(staff_client, suv, car):
     response = staff_client.post(
         MANAGE + "services/",
         {
-            "name": "Full Detailing", "slots_required": 2,
+            "name": "Full Detailing", "kind": "FULL",
             "inclusions": ["- keep dash", "Vacuum", "  "],
             "prices": [{"vehicle_type": suv.pk, "price": "120.00"}, {"vehicle_type": car.pk, "price": None}],
             "discount": {"percent": "10", "is_active": True},

@@ -8,10 +8,12 @@ from .services import BookingError, transition_booking
 class BookingAdmin(admin.ModelAdmin):
     list_display = (
         "reference", "date", "slot", "customer_name", "customer_phone",
-        "service_type", "vehicle_type", "total_price", "status",
+        "item_name", "vehicle_type", "total_price", "status",
     )
-    list_filter = ("status", "date", "slot", "service_type")
-    list_select_related = ("service_type", "vehicle_type")
+    list_filter = ("status", "date", "slot")
+    list_select_related = ("service_type", "package", "vehicle_type")
+    # In fieldsets, "Request": replace "service_type" with "service_type", "package" and add "member", "plan".
+    # In readonly_fields, add "plan"
     search_fields = ("reference", "customer_name", "customer_email", "customer_phone")
     date_hierarchy = "date"
     filter_horizontal = ("addons",)

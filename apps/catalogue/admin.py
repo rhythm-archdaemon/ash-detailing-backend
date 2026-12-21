@@ -1,12 +1,14 @@
 from django.contrib import admin
 
-from .models import AddOn, Discount, ServiceInclusion, ServicePrice, ServiceType, VehicleType
+from .models import (
+    AddOn, Discount, MembershipPlan, Package, PlanPerk, PlanPrice, ServiceInclusion, ServicePrice,
+    ServiceType, VehicleType,
+)
 
 
 class ServiceInclusionInline(admin.TabularInline):
     model = ServiceInclusion
     extra = 3
-    fields = ("text", "display_order")
 
 
 class ServicePriceInline(admin.TabularInline):
@@ -16,24 +18,33 @@ class ServicePriceInline(admin.TabularInline):
 
 @admin.register(ServiceType)
 class ServiceTypeAdmin(admin.ModelAdmin):
-    list_display = ("name", "slots_required", "price_on_request", "display_order", "is_active")
-    list_editable = ("display_order", "is_active")
+    list_display = ("name", "kind", "price_on_request", "display_order", "is_active")
+    list_filter = ("kind", "is_active")
     inlines = [ServiceInclusionInline, ServicePriceInline]
 
 
-@admin.register(VehicleType)
-class VehicleTypeAdmin(admin.ModelAdmin):
-    list_display = ("name", "display_order", "is_active")
-    list_editable = ("display_order", "is_active")
+class PlanPerkInline(admin.TabularInline):
+    model = PlanPerk
+    extra = 2
 
 
-@admin.register(AddOn)
-class AddOnAdmin(admin.ModelAdmin):
-    list_display = ("name", "price", "display_order", "is_active")
-    list_editable = ("price", "display_order", "is_active")
+class PlanPriceInline(admin.TabularInline):
+    model = PlanPrice
+    extra = 0
 
 
-@admin.register(Discount)
-class DiscountAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "scope", "percent", "is_active", "updated_at")
-    list_filter = ("scope", "is_active")
+@admin.register(MembershipPlan)
+class MembershipPlanAdmin(admin.ModelAdmin):
+    list_display = ("name", "price", "billing_period", "default_discount_percent", "is_active")
+    inlines = [PlanPerkInline, PlanPriceInline]
+
+
+@admin.register(Package)
+class PackageAdmin(admin.ModelAdmin):
+    list_display = ("name", "bundle_discount_percent", "display_order", "is_active")
+    filter_horizontal = ("services", "addons")
+
+
+admin.site.register(VehicleType)
+admin.site.register(AddOn)
+admin.site.register(Discount)

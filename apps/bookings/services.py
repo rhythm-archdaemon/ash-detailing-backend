@@ -4,10 +4,10 @@ What lives here: slot availability, creating and editing bookings with a price s
 the confirm / reject / cancel transitions."""
 from django.db import IntegrityError, transaction
 
-from apps.catalogue.pricing import quote
+from apps.catalogue.pricing import PlanTerms, quote, terms_for_user
 
 from .models import BookedSlot, Booking
-from .slots import SlotError, resolve_slot
+from .slots import FULL_DAY, SINGLE_SLOTS, SlotError, resolve_slot
 
 SLOT_TAKEN = "That time is already taken by another confirmed booking."
 
@@ -43,9 +43,20 @@ def taken_by_date(start, end):
     return result
 
 
-def slot_for(service, requested):
+def slot_choices(item, day):
+    """What a customer can pick on this date for a service or package (None = any single slot).
+
+    Speed items: the free slots. Full-day items: ['FULL_DAY'] if both slots are free, else nothing."""
+    taken = taken_slots(day)
+    free = [s for s in SINGLE_SLOTS if s not in taken]
+    if item is not None and item.is_full_day:
+        return [FULL_DAY] if len(free) == len(SINGLE_SLOTS) else []
+    return free
+
+
+def slot_for(item, requested):
     try:
-        return resolve_slot(service, requested)
+        return resolve_slot(item, requested)
     except SlotError as exc:
         raise BookingError(str(exc), code="invalid_slot", field="slot") from exc
 
@@ -58,9 +69,9 @@ def ensure_slots_free(day, slot, exclude_booking_id=None):
 # -- Pricing -------------------------------------------------------------------
 
 
-def price_booking(service, vehicle, addons):
+def price_booking(item, vehicle, addons, terms=None):
     try:
-        return quote(service, vehicle, addons)
+        return quote(item, vehicle, addons, terms=terms)
     except ValueError as exc:
         raise BookingError(str(exc), code="not_offered", field="vehicle_type") from exc
 
@@ -76,25 +87,35 @@ def _unique(addons):
     return list(dict.fromkeys(addons))  # drop repeats, keep order
 
 
+def _one_item(service, package):
+    if (service is None) == (package is None):
+        raise BookingError("Choose a service or a package.", code="invalid_item", field="service_type")
+    return service or package
+
+
 # -- Create and edit -----------------------------------------------------------
 
 
 def create_booking(
-    *, service_type, vehicle_type, addons=(), slot=None, status=Booking.Status.PENDING,
-    total_price=None, **fields,
+    *, vehicle_type, service_type=None, package=None, addons=(), slot=None,
+    status=Booking.Status.PENDING, total_price=None, member=None, **fields,
 ):
     """Create a booking with its price snapshot. `fields` holds date, customer details, notes.
 
+    member: a signed-in member whose plan prices apply (when their membership is in force).
     total_price overrides the catalogue total (staff agreeing a price by phone)."""
     if status not in (Booking.Status.PENDING, Booking.Status.CONFIRMED):
         raise BookingError("A new booking starts as pending or confirmed.", field="status")
+    item = _one_item(service_type, package)
     addons = _unique(addons)
-    slot = slot_for(service_type, slot)
+    slot = slot_for(item, slot)
     ensure_slots_free(fields["date"], slot)
-    q = price_booking(service_type, vehicle_type, addons)
+    terms = terms_for_user(member)
+    q = price_booking(item, vehicle_type, addons, terms)
 
     booking = Booking(
-        service_type=service_type, vehicle_type=vehicle_type, slot=slot, status=status, **fields
+        service_type=service_type, package=package, vehicle_type=vehicle_type, member=member,
+        plan=terms.plan if terms else None, slot=slot, status=status, **fields,
     )
     _apply_quote(booking, q)
     if total_price is not None:
@@ -111,25 +132,44 @@ def create_booking(
 def update_booking(booking, changes, *, addons=None, total_price=None):
     """Edit a booking. `changes` holds only the fields being changed.
 
-    Changing the service, vehicle or add-ons re-prices from today's catalogue.
-    total_price, when given, sets the agreed total afterwards."""
+    Changing the service, package, vehicle or add-ons re-prices (with the plan the booking was
+    made under). total_price, when given, sets the agreed total afterwards."""
+    changes = dict(changes)
+    if changes.get("service_type") is not None and changes.get("package") is not None:
+        raise BookingError("Choose a service or a package, not both.", code="invalid_item", field="service_type")
+    item_changed = "service_type" in changes or "package" in changes
+    if item_changed:  # choosing one replaces the other
+        service = changes.get("service_type", booking.service_type)
+        package = changes.get("package", booking.package)
+        if changes.get("service_type") is not None:
+            package = None
+        elif changes.get("package") is not None:
+            service = None
+        changes["service_type"], changes["package"] = service, package
+
     service = changes.get("service_type", booking.service_type)
+    package = changes.get("package", booking.package)
+    item = _one_item(service, package)
     vehicle = changes.get("vehicle_type", booking.vehicle_type)
     day = changes.get("date", booking.date)
-    slot = slot_for(service, changes.get("slot", booking.slot))
+    slot = slot_for(item, changes.get("slot", booking.slot))
 
     if booking.status == Booking.Status.CONFIRMED and (day, slot) != (booking.date, booking.slot):
         ensure_slots_free(day, slot, exclude_booking_id=booking.pk)
 
     new_addons = _unique(addons) if addons is not None else list(booking.addons.all())
-    reprice = "service_type" in changes or "vehicle_type" in changes or addons is not None
-    q = price_booking(service, vehicle, new_addons) if reprice else None
+    reprice = item_changed or "vehicle_type" in changes or addons is not None
+    q = terms = None
+    if reprice:
+        terms = PlanTerms(booking.plan) if booking.plan_id else terms_for_user(booking.member)
+        q = price_booking(item, vehicle, new_addons, terms)
 
     for name, value in changes.items():
         setattr(booking, name, value)
     booking.slot = slot
     if q is not None:
         _apply_quote(booking, q)
+        booking.plan = terms.plan if terms else None
     if total_price is not None:
         booking.total_price = total_price
 

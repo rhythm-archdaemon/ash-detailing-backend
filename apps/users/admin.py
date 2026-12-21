@@ -20,3 +20,6 @@ class CustomUserAdmin(UserAdmin):
     form = CustomUserChangeForm
     add_form = CustomUserCreationForm
     add_fieldsets = UserAdmin.add_fieldsets + ((None, {"fields": ("email",)}),)
+    list_display = ("email", "username", "account_type", "is_staff", "is_active")
+    list_filter = ("account_type", "is_staff", "is_active")
+    fieldsets = UserAdmin.fieldsets + (("Account", {"fields": ("phone", "account_type")}),)

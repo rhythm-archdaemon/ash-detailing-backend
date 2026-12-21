@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.users.api import StaffMixin
+from apps.users.api import CsrfOnlyAuthentication, CsrfView, StaffMixin  # noqa: F401
 
 
 class MeSerializer(serializers.Serializer):
@@ -22,26 +22,26 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
 
-class CsrfOnlyAuthentication(SessionAuthentication):
-    """Checks the CSRF token on requests that have no session yet, like login."""
+# class CsrfOnlyAuthentication(SessionAuthentication):
+#     """Checks the CSRF token on requests that have no session yet, like login."""
 
-    def authenticate(self, request):
-        self.enforce_csrf(request)
-        return None
+#     def authenticate(self, request):
+#         self.enforce_csrf(request)
+#         return None
 
 
-class CsrfView(APIView):
-    """Call once on load. Sets the csrftoken cookie and returns the token in the body.
+# class CsrfView(APIView):
+#     """Call once on load. Sets the csrftoken cookie and returns the token in the body.
 
-    A frontend on another site can't read the cookie, so it sends this value back in the
-    X-CSRFToken header on every POST, PUT, PATCH and DELETE."""
+#     A frontend on another site can't read the cookie, so it sends this value back in the
+#     X-CSRFToken header on every POST, PUT, PATCH and DELETE."""
 
-    authentication_classes = []
-    permission_classes = [AllowAny]
+#     authentication_classes = []
+#     permission_classes = [AllowAny]
 
-    @extend_schema(responses=dict)
-    def get(self, request):
-        return Response({"csrfToken": get_token(request._request)})
+#     @extend_schema(responses=dict)
+#     def get(self, request):
+#         return Response({"csrfToken": get_token(request._request)})
 
 
 class LoginView(APIView):

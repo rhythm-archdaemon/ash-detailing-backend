@@ -138,13 +138,13 @@ class Command(BaseCommand):
             for i, n in enumerate(["Car", "SUV", "Truck", "Van"])
         ]
         services = [
-            ("Interior Detail", 1, 80, ["Full vacuum", "Dashboard and console wipe-down", "Seats and mats cleaned"]),
-            ("Exterior Detail", 1, 90, ["Hand wash", "Wheel and tyre clean", "Spray wax"]),
-            ("Full Detailing", 2, 160, ["Everything in Interior and Exterior", "Paint sealant", "Window polish"]),
+            ("Interior Detail", "SPEED", 80, ["Full vacuum", "Dashboard and console wipe-down", "Seats and mats cleaned"]),
+            ("Exterior Detail", "SPEED", 90, ["Hand wash", "Wheel and tyre clean", "Spray wax"]),
+            ("Full Detailing", "FULL", 160, ["Everything in Interior and Exterior", "Paint sealant", "Window polish"]),
         ]
-        for i, (name, slots, base, bullets) in enumerate(services):
+        for i, (name, kind, base, bullets) in enumerate(services):
             service, _ = ServiceType.objects.get_or_create(
-                name=name, defaults={"slots_required": slots, "display_order": i}
+                name=name, defaults={"kind": kind, "display_order": i}
             )
             for j, text in enumerate(bullets):
                 ServiceInclusion.objects.get_or_create(

@@ -1,12 +1,23 @@
 import datetime
+import io
 from decimal import Decimal
 
 import pytest
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
+from PIL import Image
 from rest_framework.test import APIClient
 
-from apps.catalogue.models import AddOn, ServicePrice, ServiceType, VehicleType
+from apps.catalogue.models import (
+    AddOn,
+    MembershipPlan,
+    PlanPrice,
+    ServicePrice,
+    ServiceType,
+    VehicleType,
+)
+from apps.memberships.services import activate_membership, request_membership
 from apps.users.models import User
 
 
@@ -33,6 +44,20 @@ def public_client():
 
 
 @pytest.fixture
+def member(db):
+    return User.objects.create_user(
+        "member@example.com", "member@example.com", "pw12345!", first_name="Mia", last_name="Lee"
+    )
+
+
+@pytest.fixture
+def member_client(member):
+    client = APIClient()
+    client.force_authenticate(member)
+    return client
+
+
+@pytest.fixture
 def suv(db):
     return VehicleType.objects.create(name="SUV", display_order=1)
 
@@ -44,8 +69,8 @@ def car(db):
 
 @pytest.fixture
 def half(db, suv, car):
-    """A one-slot service: SUV $100, Car $80."""
-    service = ServiceType.objects.create(name="Interior", slots_required=1, display_order=0)
+    """A speed (half-day) service: SUV $100, Car $80."""
+    service = ServiceType.objects.create(name="Interior", kind=ServiceType.Kind.SPEED, display_order=0)
     ServicePrice.objects.create(service_type=service, vehicle_type=suv, price=Decimal("100"))
     ServicePrice.objects.create(service_type=service, vehicle_type=car, price=Decimal("80"))
     return service
@@ -54,7 +79,7 @@ def half(db, suv, car):
 @pytest.fixture
 def full(db, suv):
     """A full-day service: SUV $200."""
-    service = ServiceType.objects.create(name="Full Detail", slots_required=2, display_order=1)
+    service = ServiceType.objects.create(name="Full Detail", kind=ServiceType.Kind.FULL, display_order=1)
     ServicePrice.objects.create(service_type=service, vehicle_type=suv, price=Decimal("200"))
     return service
 
@@ -72,6 +97,27 @@ def pet_hair(db):
 @pytest.fixture
 def shampoo(db):
     return AddOn.objects.create(name="Shampoo", price=Decimal("30"))
+
+
+@pytest.fixture
+def gold(db, half, suv):
+    """$34/month, 10% off everything, and the Interior service for $50 on an SUV."""
+    plan = MembershipPlan.objects.create(
+        name="Gold", price=Decimal("34"), default_discount_percent=Decimal("10")
+    )
+    PlanPrice.objects.create(plan=plan, service_type=half, vehicle_type=suv, price=Decimal("50"))
+    return plan
+
+
+def join(plan, user):
+    """Give a member an active membership on this plan."""
+    return activate_membership(request_membership(user, plan))
+
+
+def png(name="x.png"):
+    buffer = io.BytesIO()
+    Image.new("RGB", (10, 10), "red").save(buffer, "PNG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
 
 
 def day(offset=5):
